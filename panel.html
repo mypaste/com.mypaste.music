@@ -1076,6 +1076,9 @@
     object-fit: cover;
     opacity: 0.5;
     filter: blur(68px) saturate(1.4);
+    transform: translate3d(var(--bg-x, 0px), var(--bg-y, 0px), 0);
+    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    will-change: transform;
   }
   .theater-scrim {
     position: absolute;
@@ -1182,12 +1185,14 @@
   .theater-stage { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; }
   .theater-sleeve {
     position: relative;
-    width: min(38vw, 46vh, 380px);
+    width: min(42vw, 54vh, 460px);
     aspect-ratio: 1;
     border-radius: var(--radius-lg);
     background: var(--control-fill);
     box-shadow: 0 48px 90px -36px var(--shade), 0 14px 30px -18px var(--shade);
-    transform: rotate(4.5deg);
+    transform: perspective(900px) rotate(4.5deg) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    will-change: transform;
   }
   .theater-sleeve::before {
     content: "";
@@ -1198,7 +1203,14 @@
     background: color-mix(in srgb, var(--ink) 9%, transparent);
     transform: translate(15px, 17px);
   }
-  .theater-sleeve img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-lg); }
+  .theater-sleeve img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+    transform: scale(1.06) translate3d(var(--art-x, 0px), var(--art-y, 0px), 0);
+    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
   .theater-sleeve .theater-noart {
     display: flex;
     align-items: center;
@@ -1208,6 +1220,11 @@
     color: var(--ink-soft);
   }
   .theater-sleeve .theater-noart[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .theater-sleeve,
+    .theater-sleeve img,
+    .theater-bg { transition: none; }
+  }
   .theater-sleeve .theater-noart .icon { width: 34%; height: 34%; }
   .theater-panel-queue {
     display: block;
@@ -1294,7 +1311,7 @@
   @media (max-height: 620px) {
     .theater-title { font-size: clamp(24px, 3.6vw, 34px); }
     .theater-lyrics { margin-top: 12px; }
-    .theater-sleeve { width: min(30vw, 40vh, 300px); }
+    .theater-sleeve { width: min(32vw, 42vh, 320px); }
     .theater-dismiss { padding-bottom: 8px; }
   }
 
@@ -1637,6 +1654,42 @@
   var appShell = document.querySelector(".app");
   appShell.inert = !theater.hidden;
   var theaterBg = document.getElementById("theater-bg");
+  // Cover parallax (1.7.2): the sleeve leans toward the pointer while the
+  // cover and the blurred backdrop move at different depths — an inline
+  // reading of the img-auto-parallax effect the page cannot load (the real
+  // library needs WebGPU and a hosted depth model, and this sandboxed document
+  // allows no network). Decorative only: layout never depends on it, and a
+  // reduced-motion preference leaves the sleeve still.
+  var reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var parallax = { x: 0, y: 0, raf: 0 };
+  function paintParallax() {
+    parallax.raf = 0;
+    theater.style.setProperty("--tilt-x", (-parallax.y * 6).toFixed(2) + "deg");
+    theater.style.setProperty("--tilt-y", (parallax.x * 7).toFixed(2) + "deg");
+    theater.style.setProperty("--art-x", (parallax.x * 8).toFixed(2) + "px");
+    theater.style.setProperty("--art-y", (parallax.y * 8).toFixed(2) + "px");
+    theater.style.setProperty("--bg-x", (-parallax.x * 22).toFixed(2) + "px");
+    theater.style.setProperty("--bg-y", (-parallax.y * 22).toFixed(2) + "px");
+  }
+  function trackParallax(event) {
+    if (theater.hidden || (reduceMotion && reduceMotion.matches)) return;
+    var box = theater.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    parallax.x = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
+    parallax.y = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
+    if (!parallax.raf) parallax.raf = requestAnimationFrame(paintParallax);
+  }
+  function resetParallax() {
+    if (!parallax.x && !parallax.y) return;
+    parallax.x = 0;
+    parallax.y = 0;
+    if (!parallax.raf) parallax.raf = requestAnimationFrame(paintParallax);
+  }
+  theater.addEventListener("pointermove", trackParallax);
+  theater.addEventListener("pointerleave", resetParallax);
+  if (reduceMotion && reduceMotion.addEventListener) {
+    reduceMotion.addEventListener("change", resetParallax);
+  }
   var theaterCover = document.getElementById("theater-cover");
   var theaterNoArt = document.getElementById("theater-noart");
   var theaterEyebrow = document.getElementById("theater-eyebrow");
@@ -1755,6 +1808,16 @@
       if (!output) return null;
       try { return JSON.parse(output); } catch (error) { return null; }
     });
+  }
+
+  // The playing screen paints the whole canvas, so in the standalone menu
+  // window it asks the host for the title band too (D-1287). A settings-window
+  // tab ignores the message; a host that does not know it drops it.
+  var sentChrome = null;
+  function requestChrome(immersive) {
+    if (sentChrome === immersive) return;
+    sentChrome = immersive;
+    parent.postMessage({ v: 1, type: "chrome", immersive: immersive }, "*");
   }
 
   function applyTheme(message) {
@@ -2430,16 +2493,20 @@
   function openTheater() {
     state.theater = true;
     theater.hidden = false;
+    requestChrome(true);
     appShell.inert = true;
     renderTheater();
     updateProgress();
     updateLyricPosition(true);
+    resetParallax();
     theaterClose.focus();
   }
 
   function closeTheater() {
     state.theater = false;
     theater.hidden = true;
+    requestChrome(false);
+    resetParallax();
     appShell.inert = false;
     miniArt.focus();
   }
@@ -3284,6 +3351,10 @@
 
   function announce() {
     parent.postMessage({ v: 1, type: "ready" }, "*");
+    // The playing screen is the default view, so a freshly mounted page asks
+    // for the whole window as soon as it says it is ready; the retries only
+    // repeat the theme ask.
+    requestChrome(state.theater);
     themeAttempts += 1;
     if (!themed && themeAttempts < 10) setTimeout(announce, 300);
   }
