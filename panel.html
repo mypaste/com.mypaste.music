@@ -1878,6 +1878,68 @@
 
   function hideToast() { toast.classList.remove("show"); }
 
+  /* ---- rendering: patch, never rebuild --------------------------------
+     Every render used to assign a fresh innerHTML, which threw away and
+     re-created each cover <img> and icon. The browser then painted a frame
+     with those boxes still empty, so every click blinked the whole view
+     and the mini player's cover (1.7.3). paint() keeps the nodes already
+     on screen and patches only what the new markup changed, so an image
+     whose src is unchanged is never reloaded. */
+  function paint(parent, html) {
+    if (parent.__painted === html) return;
+    parent.__painted = html;
+    var template = document.createElement("template");
+    template.innerHTML = html;
+    patchChildren(parent, template.content);
+  }
+
+  function patchNode(node, source) {
+    if (node.nodeType !== 1) {
+      if (node.nodeValue !== source.nodeValue) node.nodeValue = source.nodeValue;
+      return;
+    }
+    var wanted = source.attributes;
+    for (var i = 0; i < wanted.length; i++) {
+      if (node.getAttribute(wanted[i].name) !== wanted[i].value) {
+        node.setAttribute(wanted[i].name, wanted[i].value);
+      }
+    }
+    for (var j = node.attributes.length - 1; j >= 0; j--) {
+      if (!source.hasAttribute(node.attributes[j].name)) {
+        node.removeAttribute(node.attributes[j].name);
+      }
+    }
+    patchChildren(node, source);
+  }
+
+  function patchChildren(parent, source) {
+    var index = 0;
+    while (index < source.childNodes.length) {
+      var node = parent.childNodes[index];
+      var wanted = source.childNodes[index];
+      if (!node) {
+        parent.appendChild(wanted.cloneNode(true));
+      } else if (node.nodeType === wanted.nodeType && node.nodeName === wanted.nodeName) {
+        patchNode(node, wanted);
+      } else {
+        parent.replaceChild(wanted.cloneNode(true), node);
+      }
+      index += 1;
+    }
+    while (parent.childNodes.length > source.childNodes.length) {
+      parent.removeChild(parent.lastChild);
+    }
+  }
+
+  /* An <img> only starts a load when its src really changes. */
+  function setImage(image, url) {
+    if (url) {
+      if (image.getAttribute("src") !== url) image.setAttribute("src", url);
+    } else if (image.hasAttribute("src")) {
+      image.removeAttribute("src");
+    }
+  }
+
   function artHTML(song) {
     if (song && song.cover) {
       return '<img src="' + escapeText(song.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer">';
@@ -1998,7 +2060,7 @@
     playModeButton.dataset.mode = mode;
     playModeButton.setAttribute("aria-label", label);
     playModeButton.title = label;
-    playModeIcon.innerHTML = MODE_ICONS[mode];
+    paint(playModeIcon, MODE_ICONS[mode]);
   }
 
   /* ---- data for the open view ----------------------------------------- */
@@ -2208,7 +2270,7 @@
         "<h4>最近播放</h4><span>队列里的歌</span></div>" +
         miniCards(state.queue, 8) + "</section>" : "") +
       "</div>";
-    homeView.innerHTML = html;
+    paint(homeView, html);
   }
 
   function radioCard() {
@@ -2281,7 +2343,7 @@
     if (state.chartLoading) html += emptyState("正在读取榜单…", "请稍候");
     else if (!state.chartSongs.length) html += emptyState("这个榜单没有内容", "换一个榜单或平台再试");
     else html += posterWall(state.chartSongs, { rank: true });
-    chartView.innerHTML = html;
+    paint(chartView, html);
   }
 
   function renderResults() {
@@ -2291,7 +2353,7 @@
       html += emptyState(state.searched ? "没有找到结果" : "搜索一首歌",
         state.searched ? "换个关键词或平台再试" : "输入歌名或歌手，按 Enter 搜索");
     } else html += posterWall(state.results);
-    resultsView.innerHTML = html;
+    paint(resultsView, html);
   }
 
   /* ---- rendering: the shelf ------------------------------------------- */
@@ -2299,7 +2361,7 @@
   function renderShelf() {
     var list = albums();
     if (!state.favorites.length) {
-      favoritesView.innerHTML = emptyState("还没有收藏", "播放时点右侧的心形收藏当前歌曲");
+      paint(favoritesView, emptyState("还没有收藏", "播放时点右侧的心形收藏当前歌曲"));
       return;
     }
     if (!list.some(function (entry) { return entry.key === state.albumKey; })) {
@@ -2337,14 +2399,14 @@
         (entry.cover ? '<img src="' + escapeText(entry.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : icon("note")) +
         "</span></button>";
     });
-    favoritesView.innerHTML = html + "</div></div>";
+    paint(favoritesView, html + "</div></div>");
   }
 
   /* ---- rendering: one album ------------------------------------------- */
 
   function renderAlbum() {
     var album = currentAlbum();
-    if (!album) { albumView.innerHTML = emptyState("找不到这张专辑", "回到收藏再看看"); return; }
+    if (!album) { paint(albumView, emptyState("找不到这张专辑", "回到收藏再看看")); return; }
     var html = '<div class="album"><aside class="album-side">' +
       '<div class="album-cover">' +
       (album.cover ? '<img src="' + escapeText(album.cover) + '" alt="" referrerpolicy="no-referrer">' : icon("note")) +
@@ -2367,14 +2429,14 @@
         '<span class="track-name">' + escapeText(song.title) + "</span>" +
         '<span class="track-time">' + clock(song.duration || 0) + "</span></button>";
     });
-    albumView.innerHTML = html + "</section></div>";
+    paint(albumView, html + "</section></div>");
   }
 
   /* ---- rendering: the queue ------------------------------------------- */
 
   function renderQueue() {
     if (!state.queue.length) {
-      queueView.innerHTML = emptyState("队列是空的", "播放搜索结果后会排在这里");
+      paint(queueView, emptyState("队列是空的", "播放搜索结果后会排在这里"));
       return;
     }
     var html = '<div class="view-head"><span class="spacer"></span>' +
@@ -2393,7 +2455,7 @@
         '<button class="queue-remove" type="button" data-queue-remove="' + index +
         '" aria-label="从队列移除" title="从队列移除">' + icon("remove") + "</button></div>";
     });
-    queueView.innerHTML = html + "</div>";
+    paint(queueView, html + "</div>");
   }
 
   /* ---- rendering: the playing view ------------------------------------ */
@@ -2401,13 +2463,13 @@
   function renderNow() {
     var song = state.current;
     if (!song) {
-      coverflow.innerHTML = "";
+      paint(coverflow, "");
       nowTitle.textContent = "没有在播放的歌";
       nowMeta.textContent = "从首页、榜单或收藏里挑一首";
       nowEyebrow.textContent = "正在播放";
       nowQuality.hidden = true;
       nowQueue.hidden = true;
-      lyrics.innerHTML = "";
+      paint(lyrics, "");
       return;
     }
     nowEyebrow.textContent = "正在播放 · " + sourceName(song.source);
@@ -2440,7 +2502,7 @@
       html += '<div class="fan-play" style="pointer-events:none">' +
         (state.playing ? icon("pause") : icon("play")) + "</div>";
     }
-    coverflow.innerHTML = html;
+    paint(coverflow, html);
     nowFavorite.setAttribute("aria-pressed", isFavorite(song) ? "true" : "false");
   }
 
@@ -2460,24 +2522,24 @@
   }
 
   function renderLyrics() {
-    lyrics.innerHTML = lyricHTML();
-    if (state.theater) theaterLyrics.innerHTML = lyricHTML();
+    paint(lyrics, lyricHTML());
+    if (state.theater) paint(theaterLyrics, lyricHTML());
   }
 
   function renderPlayer() {
     var song = state.current;
     miniTitle.textContent = song ? song.title : "没有在播放";
     miniMeta.textContent = song ? (song.artist || "未知歌手") : "选一首歌开始";
-    miniArt.innerHTML = song ? artHTML(song) : icon("note");
+    paint(miniArt, song ? artHTML(song) : icon("note"));
     favorite.setAttribute("aria-pressed", song && isFavorite(song) ? "true" : "false");
     favorite.disabled = !song;
     nowFavorite.disabled = !song;
-    toggleIcon.innerHTML = state.playing
+    paint(toggleIcon, state.playing
       ? '<svg class="icon fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.4h2.2v9.2H5zM8.8 3.4H11v9.2H8.8z"/></svg>'
-      : '<svg class="icon fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 3.4 12.4 8l-7.2 4.6z"/></svg>';
+      : '<svg class="icon fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 3.4 12.4 8l-7.2 4.6z"/></svg>');
     toggle.setAttribute("aria-label", state.playing ? "暂停" : "播放");
     toggle.title = state.playing ? "暂停" : "播放";
-    theaterPlayIcon.innerHTML = state.playing ? ICONS.pause : ICONS.play;
+    paint(theaterPlayIcon, state.playing ? ICONS.pause : ICONS.play);
     theaterPlay.setAttribute("aria-label", state.playing ? "暂停" : "播放");
     theaterPlay.title = state.playing ? "暂停" : "播放";
     theaterFavorite.setAttribute("aria-pressed", song && isFavorite(song) ? "true" : "false");
@@ -2519,7 +2581,7 @@
   function syncTheaterMode() {
     var mode = state.repeat === "one" ? "one" : state.repeat === "off" ? "off" : "all";
     theaterShuffle.setAttribute("aria-pressed", state.shuffle ? "true" : "false");
-    theaterRepeatIcon.innerHTML = MODE_ICONS[mode];
+    paint(theaterRepeatIcon, MODE_ICONS[mode]);
     var label = "循环：" + MODE_LABELS[mode];
     theaterRepeat.setAttribute("aria-label", label);
     theaterRepeat.title = label;
@@ -2535,8 +2597,8 @@
       panel.hidden = panel.dataset.theaterPanel !== state.theaterTab;
     });
     if (!song) {
-      theaterBg.removeAttribute("src");
-      theaterCover.removeAttribute("src");
+      setImage(theaterBg, "");
+      setImage(theaterCover, "");
       theaterCover.hidden = true;
       theaterNoArt.hidden = false;
       theaterEyebrow.textContent = "正在播放";
@@ -2544,8 +2606,8 @@
       theaterArtist.textContent = "从首页、榜单或收藏里挑一首";
       theaterBrowse.hidden = false;
       theaterVia.hidden = true;
-      theaterLyrics.innerHTML = "";
-      theaterQueue.innerHTML = '<div class="source-empty">队列是空的</div>';
+      paint(theaterLyrics, "");
+      paint(theaterQueue, '<div class="source-empty">队列是空的</div>');
       return;
     }
     theaterEyebrow.textContent = "正在播放 · " + sourceName(song.source);
@@ -2555,16 +2617,16 @@
     theaterVia.textContent = state.viaLX ? "音源 · " + state.viaLX : "";
     theaterVia.hidden = !state.viaLX;
     if (song.cover) {
-      theaterBg.src = song.cover;
-      theaterCover.src = song.cover;
+      setImage(theaterBg, song.cover);
+      setImage(theaterCover, song.cover);
       theaterCover.hidden = false;
       theaterNoArt.hidden = true;
     } else {
-      theaterBg.removeAttribute("src");
+      setImage(theaterBg, "");
       theaterCover.hidden = true;
       theaterNoArt.hidden = false;
     }
-    theaterLyrics.innerHTML = lyricHTML();
+    paint(theaterLyrics, lyricHTML());
     var queueHTML = "";
     state.queue.forEach(function (row, index) {
       var current = sameSong(row, song);
@@ -2575,7 +2637,7 @@
         '</span><span class="theater-queue-artist">' + escapeText(row.artist || "未知歌手") + "</span></span>" +
         '<span class="theater-queue-time">' + (row.duration ? clock(row.duration) : "") + "</span></button>";
     });
-    theaterQueue.innerHTML = queueHTML || '<div class="source-empty">队列是空的</div>';
+    paint(theaterQueue, queueHTML || '<div class="source-empty">队列是空的</div>');
   }
 
   /* ---- the source manager --------------------------------------------- */
@@ -2610,9 +2672,9 @@
 
   function renderSources() {
     if (!state.lxSources.length) {
-      sourceList.innerHTML = '<div class="source-empty">' +
+      paint(sourceList, '<div class="source-empty">' +
         (state.lxLoading ? "正在读取音源…" :
-          "还没有音源脚本。导入一个 LX Music 音源后，取不到地址时会由它接手。") + "</div>";
+          "还没有音源脚本。导入一个 LX Music 音源后，取不到地址时会由它接手。") + "</div>");
       return;
     }
     var html = "";
@@ -2638,7 +2700,7 @@
         '<button class="pill quiet" type="button" data-source-remove="' + escapeText(source.id) + '">删除</button>' +
         "</div></div>";
     });
-    sourceList.innerHTML = html;
+    paint(sourceList, html);
   }
 
   function saveSource(script) {
@@ -2758,7 +2820,6 @@
           state.source = target.source;
           syncSource();
           if (target.view) state.returnView = target.view;
-          if (target.collapse) state.view = "now";
         }
         state.current = playing;
         state.quality = answer.quality || "";
@@ -2772,6 +2833,9 @@
         } else hideToast();
         saveState();
         renderAll();
+        // Choosing a song is choosing the player: open the playing screen as
+        // soon as the address really plays, without waiting for a button.
+        if (target && target.openPlayer && !state.theater) openTheater();
         loadLyric(playing);
       }, function (error) {
         if (ticket === switchTicket) putBack(kept);
@@ -2787,7 +2851,7 @@
     var song = data[index];
     if (!song) return;
     var from = options && options.from ? options.from : state.view;
-    start(song, { queue: data, index: index, source: song.source, collapse: !state.theater, view: from });
+    start(song, { queue: data, index: index, source: song.source, view: from, openPlayer: true });
   }
 
   function step(direction) {
