@@ -3,8 +3,8 @@
   "kind": "ui",
   "id": "com.mypaste.music",
   "name": "音乐播放器",
-  "version": "1.4.3",
-  "description": "在设置窗口里搜索并播放音乐：支持网易云、QQ 音乐与酷我，带热歌榜、新歌榜、歌词、队列、收藏与音量记忆，最近 5 次搜索留在「搜索」栏里。结果、榜单、收藏与队列排成一面海报墙，封面铺满卡片，歌名压在下沿，正在播的那张用强调色描边。平台搜索不到、或解析不出播放地址时，由备用接口按歌名找到同一首歌继续播放；搜索框与平台选择同一行，按 / 随时回来。窄成侧边栏时顶部折成两行；有歌在播时页面交给唱片条与歌词，列表收进底栏按钮后面。搜索、榜单、地址解析与歌词只经宿主代理访问声明的站点，歌曲与封面由页面从平台给出的地址加载；收藏、搜索记录与偏好保存在扩展私有目录。",
+  "version": "1.7.0",
+  "description": "在设置窗口里搜索并播放音乐：支持网易云、QQ 音乐与酷我，带热歌榜、新歌榜、歌词、队列、收藏与音量记忆，最近 5 次搜索留在「搜索」栏里。结果与收藏排成一面海报墙；平台取不到地址时，备用接口接手，也可导入洛雪音乐音源脚本。点封面打开沉浸播放界面：封面作底、歌词在左、倾斜的封套在右。网络只经宿主代理访问声明的主机，音源脚本另需在设置里开好地址；收藏、搜索记录、脚本与偏好保存在扩展私有目录。",
   "capabilities": [
     "network.outbound",
     "storage.plugin",
@@ -23,6 +23,12 @@
       "kbangserver.kuwo.cn",
       "m.kuwo.cn",
       "music-api.gdstudio.xyz"
+    ],
+    "configuredHosts": [
+      "sourcehost1",
+      "sourcehost2",
+      "sourcehost3",
+      "sourcehost4"
     ]
   },
   "menus": [
@@ -30,15 +36,14 @@
       "id": "music.panel",
       "title": "音乐",
       "entry": "panel.html",
-      "order": 60,
-      "launcher": true
+      "order": 60
     }
   ],
   "commands": [
     {
       "id": "music.request",
       "title": "音乐请求",
-      "description": "搜索歌曲（平台无结果时由备用接口兜底）、读取热歌榜与新歌榜、解析播放地址（平台解析失败时由备用接口接上同一首歌）、读取歌词，或读写本页的收藏与播放偏好",
+      "description": "搜索歌曲、读取榜单、解析播放地址（平台失败时由备用接口或洛雪音源脚本接上）、读取歌词，管理音源脚本，或读写本页的收藏与播放偏好",
       "capabilities": [
         "network.outbound",
         "storage.plugin"
@@ -46,6 +51,40 @@
       "output": [
         "text"
       ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "sourcehost1",
+      "type": "string",
+      "title": "音源接口 1",
+      "description": "洛雪音源脚本要访问的地址，只填协议加主机，例如 https://api.example.com。脚本报「不在已授权的主机」时，把它提示的地址填到这里。",
+      "default": "",
+      "maxLength": 256
+    },
+    {
+      "key": "sourcehost2",
+      "type": "string",
+      "title": "音源接口 2",
+      "description": "洛雪音源脚本要访问的地址，只填协议加主机，例如 https://api.example.com。脚本报「不在已授权的主机」时，把它提示的地址填到这里。",
+      "default": "",
+      "maxLength": 256
+    },
+    {
+      "key": "sourcehost3",
+      "type": "string",
+      "title": "音源接口 3",
+      "description": "洛雪音源脚本要访问的地址，只填协议加主机，例如 https://api.example.com。脚本报「不在已授权的主机」时，把它提示的地址填到这里。",
+      "default": "",
+      "maxLength": 256
+    },
+    {
+      "key": "sourcehost4",
+      "type": "string",
+      "title": "音源接口 4",
+      "description": "洛雪音源脚本要访问的地址，只填协议加主机，例如 https://api.example.com。脚本报「不在已授权的主机」时，把它提示的地址填到这里。",
+      "default": "",
+      "maxLength": 256
     }
   ]
 }

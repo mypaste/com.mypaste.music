@@ -129,8 +129,9 @@ type NetworkRequest struct {
 
 // NetworkResponse is the bounded answer the host proxy hands back.
 type NetworkResponse struct {
-	Status int    `json:"status"`
-	Body   string `json:"body"`
+	Status      int    `json:"status"`
+	ContentType string `json:"contentType,omitempty"`
+	Body        string `json:"body"`
 }
 
 // Network performs one HTTPS request to a host the manifest declared.

@@ -18,11 +18,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/mypaste/com.mypaste.music/src/internal/host"
+	"github.com/mypaste/com.mypaste.music/src/internal/lx"
 	"github.com/mypaste/com.mypaste.music/src/internal/music"
 )
 
 // Version is the extension version written into archive manifests.
-const Version = "1.4.0"
+const Version = "1.7.0"
 
 const commandRequest = "music.request"
 
@@ -45,11 +46,12 @@ type input struct {
 }
 
 type invocation struct {
-	ID        string `json:"id"`
-	Method    string `json:"method"`
-	CommandID string `json:"commandId"`
-	Deadline  int64  `json:"deadlineUnixMs"`
-	Input     *input `json:"input,omitempty"`
+	ID        string         `json:"id"`
+	Method    string         `json:"method"`
+	CommandID string         `json:"commandId"`
+	Deadline  int64          `json:"deadlineUnixMs"`
+	Input     *input         `json:"input,omitempty"`
+	Settings  map[string]any `json:"settings,omitempty"`
 }
 
 type request struct {
@@ -60,6 +62,20 @@ type request struct {
 	Limit   int        `json:"limit,omitempty"`
 	Song    music.Song `json:"song,omitempty"`
 	State   *state     `json:"state,omitempty"`
+
+	// LXFirst asks the stream action to try the enabled LX source scripts
+	// before the platform's own API.
+	LXFirst bool `json:"lxFirst,omitempty"`
+	// SourceEdit is the payload of the source.* actions.
+	SourceEdit *sourceEdit `json:"sourceEdit,omitempty"`
+}
+
+// sourceEdit is one source-manager operation: save a script (optionally
+// keeping an existing row's id), remove a row, or flip its switch.
+type sourceEdit struct {
+	ID      string `json:"id,omitempty"`
+	Script  string `json:"script,omitempty"`
+	Enabled *bool  `json:"enabled,omitempty"`
 }
 
 type state struct {
@@ -70,6 +86,7 @@ type state struct {
 	Searches  []string     `json:"searches"`
 	Repeat    string       `json:"repeat"`
 	Shuffle   bool         `json:"shuffle"`
+	LXFirst   bool         `json:"lxFirst"`
 }
 
 func defaultState() state {
@@ -86,7 +103,12 @@ type answer struct {
 	// the cover, lyric and saved queue all name that row.
 	Song  *music.Song `json:"song,omitempty"`
 	Lyric string      `json:"lyric,omitempty"`
-	State *state      `json:"state,omitempty"`
+	// LX names the source script that resolved the address, when one did.
+	LX string `json:"lx,omitempty"`
+	// LXSources is the source-manager list; scripts themselves never leave
+	// the package's private storage.
+	LXSources []lx.Info `json:"lxSources,omitempty"`
+	State     *state    `json:"state,omitempty"`
 }
 
 type failure struct {
@@ -237,31 +259,101 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 		if err := validSong(asked.Song); err != nil {
 			return "", err
 		}
-		var stream music.Stream
-		var rescued *music.Song
-		if asked.Song.Via == music.ViaFallback {
-			stream, err = fallback.Stream(ctx, asked.Song)
-		} else {
-			stream, err = source.Stream(ctx, asked.Song)
-			// A platform that cannot answer an address (region, membership,
-			// or a row that is gone) does not end playback: the aggregator is
-			// asked for the same track, and the row it answers is what plays.
-			if err == nil && strings.TrimSpace(stream.URL) == "" {
-				err = errors.New("平台没有给出播放地址")
-			}
-			if err != nil {
-				platformErr := err
-				matched, alt, altErr := fallback.Rescue(ctx, asked.Song)
-				if altErr != nil {
-					return "", platformErr
+		// A preference for source scripts is a preference, not a lock: when
+		// no script can answer, the platform's own API still plays the song.
+		var lxStore lx.Store
+		haveStore := false
+		tryLX := func() (string, string, error) {
+			if !haveStore {
+				loaded, loadErr := loadSources(ctx, client)
+				if loadErr != nil {
+					return "", "", loadErr
 				}
-				stream, rescued, err = alt, &matched, nil
+				lxStore, haveStore = loaded, true
 			}
+			return resolveWithLX(ctx, client, lxStore, asked.Song, call.Settings)
 		}
+		lxTried := false
+		var lxErr error
+		if asked.LXFirst {
+			address, name, err := tryLX()
+			if err == nil {
+				return encode(answer{URL: address, Quality: "音源", LX: name})
+			}
+			lxErr, lxTried = err, true
+		}
+		stream, rescued, streamErr := resolveBuiltin(ctx, source, fallback, asked.Song)
+		if streamErr == nil {
+			return encode(answer{URL: stream.URL, Quality: stream.Quality, Song: rescued})
+		}
+		if !lxTried {
+			address, name, err := tryLX()
+			if err == nil {
+				return encode(answer{URL: address, Quality: "音源", LX: name})
+			}
+			lxErr = err
+		}
+		// The LX failure is the one the user can act on when a script was
+		// configured; with no script at all, the platform's own error is.
+		if lxErr != nil && !isNoSources(lxErr) {
+			return "", lxErr
+		}
+		return "", streamErr
+	case "source.list":
+		store, err := loadSources(ctx, client)
 		if err != nil {
 			return "", err
 		}
-		return encode(answer{URL: stream.URL, Quality: stream.Quality, Song: rescued})
+		return encode(answer{LXSources: store.Infos()})
+	case "source.save":
+		if asked.SourceEdit == nil {
+			return "", errors.New("没有要保存的音源")
+		}
+		store, err := loadSources(ctx, client)
+		if err != nil {
+			return "", err
+		}
+		saved, err := store.Add(asked.SourceEdit.ID, asked.SourceEdit.Script)
+		if err != nil {
+			return "", err
+		}
+		if asked.SourceEdit.Enabled != nil {
+			store.SetEnabled(saved.ID, *asked.SourceEdit.Enabled)
+		}
+		if err := saveSources(ctx, client, store); err != nil {
+			return "", err
+		}
+		return encode(answer{LXSources: store.Infos()})
+	case "source.remove":
+		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" {
+			return "", errors.New("没有指定要删除的音源")
+		}
+		store, err := loadSources(ctx, client)
+		if err != nil {
+			return "", err
+		}
+		if !store.Remove(asked.SourceEdit.ID) {
+			return "", errors.New("这个音源已经不在列表里")
+		}
+		if err := saveSources(ctx, client, store); err != nil {
+			return "", err
+		}
+		return encode(answer{LXSources: store.Infos()})
+	case "source.toggle":
+		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" || asked.SourceEdit.Enabled == nil {
+			return "", errors.New("没有指定要切换的音源")
+		}
+		store, err := loadSources(ctx, client)
+		if err != nil {
+			return "", err
+		}
+		if !store.SetEnabled(asked.SourceEdit.ID, *asked.SourceEdit.Enabled) {
+			return "", errors.New("这个音源已经不在列表里")
+		}
+		if err := saveSources(ctx, client, store); err != nil {
+			return "", err
+		}
+		return encode(answer{LXSources: store.Infos()})
 	case "lyric":
 		source, ok := sources[asked.Source]
 		if !ok {
@@ -283,6 +375,34 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 	default:
 		return "", errors.New("未知的操作：" + asked.Action)
 	}
+}
+
+// resolveBuiltin is the platform path: the platform's own API first, then the
+// aggregator rescue that keeps a region-locked or missing row playable.
+func resolveBuiltin(
+	ctx context.Context, source music.Source, fallback *music.Fallback, song music.Song,
+) (music.Stream, *music.Song, error) {
+	if song.Via == music.ViaFallback {
+		stream, err := fallback.Stream(ctx, song)
+		return stream, nil, err
+	}
+	stream, err := source.Stream(ctx, song)
+	if err == nil && strings.TrimSpace(stream.URL) == "" {
+		err = errors.New("平台没有给出播放地址")
+	}
+	if err == nil {
+		return stream, nil, nil
+	}
+	platformErr := err
+	matched, alt, altErr := fallback.Rescue(ctx, song)
+	if altErr != nil {
+		return music.Stream{}, nil, platformErr
+	}
+	return alt, &matched, nil
+}
+
+func isNoSources(err error) bool {
+	return err != nil && err.Error() == "还没有启用音源脚本"
 }
 
 func validSong(song music.Song) error {
@@ -323,6 +443,7 @@ func normalizeState(stored state) state {
 		Source:  stored.Source,
 		Repeat:  stored.Repeat,
 		Shuffle: stored.Shuffle,
+		LXFirst: stored.LXFirst,
 	}
 	if current.Volume < 0 || current.Volume > 1 {
 		current.Volume = 0.8
