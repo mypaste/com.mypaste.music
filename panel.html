@@ -1833,6 +1833,7 @@
     var message = event.data;
     if (!message || message.v !== 1) return;
     if (message.type === "theme") { applyTheme(message); return; }
+    if (message.type === "draft") { handleDraft(message); return; }
     if (message.type !== "result") return;
     var entry = pending.get(message.requestId);
     if (!entry) return;
@@ -1840,6 +1841,91 @@
     if (message.ok) entry.resolve(message.output);
     else entry.reject(new Error(message.error || "操作失败"));
   });
+
+  /* ---- detach draft (D-1252) ------------------------------------------
+     Cmd+D opens a second view of this menu. The song that is playing, the
+     queue it sits in and the place in both are this page's working state, so
+     the detach asks for them here and the new window gets them back. The
+     detached view stops at the same second instead of playing: the view the
+     reader detached from keeps the audio, and two views of one menu must not
+     sound at once. */
+  var stateLoaded = false;
+  var pendingDraft = null;
+
+  function draftNow() {
+    if (!state.current) return null;
+    return {
+      v: 1,
+      source: state.source,
+      queue: state.queue.slice(0, 200),
+      index: state.index,
+      song: state.current,
+      url: audio.src || "",
+      position: audio.currentTime || 0,
+      volume: state.volume,
+      repeat: state.repeat,
+      shuffle: state.shuffle,
+      theater: state.theater
+    };
+  }
+
+  function handleDraft(message) {
+    // The ask must be answered inside the host's 150 ms window, so the draft
+    // comes from memory and nothing waits on the runtime.
+    if (message.requestId !== undefined && message.requestId !== null) {
+      parent.postMessage({
+        v: 1, type: "result", requestId: message.requestId, ok: true,
+        value: draftNow()
+      }, "*");
+      return;
+    }
+    if (!message.value) return;
+    if (stateLoaded) applyDraft(message.value);
+    else pendingDraft = message.value;
+  }
+
+  function applyDraft(draft) {
+    if (!draft || draft.v !== 1 || !draft.song || typeof draft.song.title !== "string") return;
+    var rows = Array.isArray(draft.queue) ? draft.queue.filter(function (row) {
+      return row && typeof row === "object" && typeof row.title === "string";
+    }).slice(0, 200) : [];
+    if (!rows.length) rows = [draft.song];
+    state.queue = rows;
+    state.index = typeof draft.index === "number" && draft.index >= 0 && draft.index < rows.length ?
+      Math.floor(draft.index) : 0;
+    state.current = draft.song;
+    if (typeof draft.source === "string" && SOURCE_NAMES[draft.source]) state.source = draft.source;
+    if (!state.current.source) state.current.source = state.source;
+    syncSource();
+    if (typeof draft.volume === "number" && isFinite(draft.volume)) {
+      state.volume = Math.min(1, Math.max(0, draft.volume));
+    }
+    audio.volume = state.volume;
+    volume.value = String(Math.round(state.volume * 100));
+    if (draft.repeat === "one" || draft.repeat === "all" || draft.repeat === "off") state.repeat = draft.repeat;
+    state.shuffle = !!draft.shuffle;
+    syncModeButton();
+    var position = typeof draft.position === "number" && isFinite(draft.position) ?
+      Math.max(0, draft.position) : 0;
+    if (typeof draft.url === "string" && draft.url) {
+      audio.src = draft.url;
+      var seek = function () {
+        audio.removeEventListener("loadedmetadata", seek);
+        if (!isFinite(audio.duration) || audio.duration <= 0) return;
+        audio.currentTime = Math.min(position, audio.duration);
+        updateProgress();
+      };
+      audio.addEventListener("loadedmetadata", seek);
+    }
+    renderAll();
+    loadLyric(state.current);
+    updateProgress();
+    if (draft.theater === false) {
+      if (!theater.hidden) closeTheater();
+    } else if (theater.hidden) {
+      openTheater();
+    }
+  }
 
   /* ---- small helpers -------------------------------------------------- */
 
@@ -3430,7 +3516,17 @@
   syncLXFirst();
   renderAll();
   announce();
-  loadState();
+  // A detach's draft may arrive while the saved document is still loading;
+  // the stored queue would overwrite a draft applied before it, so the draft
+  // waits for the load to settle either way.
+  var settleDraft = function () {
+    stateLoaded = true;
+    if (!pendingDraft) return;
+    var carried = pendingDraft;
+    pendingDraft = null;
+    applyDraft(carried);
+  };
+  loadState().then(settleDraft, settleDraft);
   loadChart("hot", true);
 })();
 </script>
