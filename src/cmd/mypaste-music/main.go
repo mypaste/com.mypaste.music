@@ -23,7 +23,7 @@ import (
 )
 
 // Version is the extension version written into archive manifests.
-const Version = "1.7.0"
+const Version = "1.7.1"
 
 const commandRequest = "music.request"
 

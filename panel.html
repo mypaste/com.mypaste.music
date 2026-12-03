@@ -1148,6 +1148,20 @@
     opacity: 0.78;
   }
   .theater-artist { margin-top: 12px; color: var(--ink-soft); font-size: 13px; font-weight: 550; }
+  .theater-browse {
+    align-self: flex-start;
+    height: 30px;
+    margin-top: 18px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface-raised));
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .theater-browse:hover { background: color-mix(in srgb, var(--ink) 10%, var(--surface-raised)); }
+  .theater-browse[hidden] { display: none; }
   .theater-via { margin-top: 6px; color: var(--accent); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; }
   .theater-lyrics {
     flex: 1 1 auto;
@@ -1485,7 +1499,7 @@
     </div>
   </footer>
 </div>
-<section class="theater" id="theater" hidden aria-label="播放界面">
+<section class="theater" id="theater" aria-label="播放界面">
   <img class="theater-bg" id="theater-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer">
   <div class="theater-scrim" aria-hidden="true"></div>
   <div class="theater-top">
@@ -1501,6 +1515,7 @@
         <h2 class="theater-title" id="theater-title">没有在播放的歌</h2>
         <div class="theater-rule" aria-hidden="true"></div>
         <div class="theater-artist" id="theater-artist">从首页、榜单或收藏里挑一首</div>
+        <button class="theater-browse" id="theater-browse" type="button">去曲库挑一首</button>
         <div class="theater-via" id="theater-via" hidden></div>
         <div class="theater-lyrics" id="theater-lyrics"></div>
       </div>
@@ -1551,7 +1566,7 @@
     </div>
   </div>
   <div class="theater-dismiss">
-    <button class="theater-close" type="button" id="theater-close" aria-label="收起播放界面" title="收起">
+    <button class="theater-close" type="button" id="theater-close" aria-label="返回曲库" title="返回曲库">
       <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.2 8 10.2l4-4"/></svg>
     </button>
   </div>
@@ -1617,6 +1632,10 @@
   var sourceImport = document.getElementById("source-import");
   var sourceLXFirst = document.getElementById("source-lxfirst");
   var theater = document.getElementById("theater");
+  // The library keeps running behind the playing screen, but nothing in it
+  // should take a click or a tab stop while the player is the visible page.
+  var appShell = document.querySelector(".app");
+  appShell.inert = !theater.hidden;
   var theaterBg = document.getElementById("theater-bg");
   var theaterCover = document.getElementById("theater-cover");
   var theaterNoArt = document.getElementById("theater-noart");
@@ -1637,6 +1656,7 @@
   var theaterFavorite = document.getElementById("theater-favorite");
   var theaterVolume = document.getElementById("theater-volume");
   var theaterClose = document.getElementById("theater-close");
+  var theaterBrowse = document.getElementById("theater-browse");
 
   var REPEAT_LOOP = '<path d="M11.33 1.33 14 4l-2.67 2.67"/>' +
     '<path d="M2 7.33V6.67A2.67 2.67 0 0 1 4.67 4H14"/>' +
@@ -1702,7 +1722,7 @@
     lxSources: [],
     lxLoaded: false,
     lxLoading: false,
-    theater: false,
+    theater: true,
     theaterTab: "now"
   };
 
@@ -2408,9 +2428,9 @@
   /* ---- the theater ---------------------------------------------------- */
 
   function openTheater() {
-    if (!state.current) { showToast("还没有在播放的歌"); return; }
     state.theater = true;
     theater.hidden = false;
+    appShell.inert = true;
     renderTheater();
     updateProgress();
     updateLyricPosition(true);
@@ -2420,6 +2440,8 @@
   function closeTheater() {
     state.theater = false;
     theater.hidden = true;
+    appShell.inert = false;
+    miniArt.focus();
   }
 
   function setTheaterTab(tab) {
@@ -2453,6 +2475,7 @@
       theaterEyebrow.textContent = "正在播放";
       theaterTitle.textContent = "没有在播放的歌";
       theaterArtist.textContent = "从首页、榜单或收藏里挑一首";
+      theaterBrowse.hidden = false;
       theaterVia.hidden = true;
       theaterLyrics.innerHTML = "";
       theaterQueue.innerHTML = '<div class="source-empty">队列是空的</div>';
@@ -2461,6 +2484,7 @@
     theaterEyebrow.textContent = "正在播放 · " + sourceName(song.source);
     theaterTitle.textContent = song.title;
     theaterArtist.textContent = (song.artist || "未知歌手") + (song.album ? " · " + song.album : "");
+    theaterBrowse.hidden = true;
     theaterVia.textContent = state.viaLX ? "音源 · " + state.viaLX : "";
     theaterVia.hidden = !state.viaLX;
     if (song.cover) {
@@ -3108,6 +3132,7 @@
   miniArt.addEventListener("click", openTheater);
   nowTheater.addEventListener("click", openTheater);
   theaterClose.addEventListener("click", closeTheater);
+  theaterBrowse.addEventListener("click", closeTheater);
   theaterPlay.addEventListener("click", togglePlay);
   document.getElementById("theater-previous").addEventListener("click", function () {
     if (audio.currentTime > 3) { seekTo(0); return; }
