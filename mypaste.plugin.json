@@ -36,7 +36,8 @@
       "id": "music.panel",
       "title": "音乐",
       "entry": "panel.html",
-      "order": 60
+      "order": 60,
+      "launcher": true
     }
   ],
   "commands": [
