@@ -34,6 +34,12 @@ cd src && CGO_ENABLED=0 go build -trimpath ./cmd/mypaste-music
 
 The released archive carries the `music` binary beside the manifest (darwin arm64 and amd64) plus the page. The binary embeds the QuickJS engine that runs the LX source scripts, so each is about 37 MB: raise 设置 › 扩展 › 插件包上限 to 64 MB before installing the package, or the host refuses the archive at its default 16 MB entry ceiling.
 
+## 致谢
+
+音源脚本按洛雪音乐（LX Music）的脚本 API 运行（Apache-2.0）：https://github.com/lyswhut/lx-music-desktop ；脚本由你导入，不随扩展分发。脚本沙箱使用 go-quickjs（MIT）：https://github.com/go-quickjs/go-quickjs ，国际化数据来自 go-intl（Unicode License V3）：https://github.com/go-quickjs/go-intl 。平台接口：网易云音乐（https://music.163.com）、QQ 音乐（https://y.qq.com）、酷我音乐（https://www.kuwo.cn）；聚合检索使用 GD Studio（https://music-api.gdstudio.xyz）。
+
+窗口、主题与剪贴板由 MyPaste 宿主提供：https://github.com/mypaste 。
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
