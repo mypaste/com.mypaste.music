@@ -1612,7 +1612,7 @@
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.4h10M3 8h7M3 11.6h10"/></svg>
       </button>
       <button class="rail-button" type="button" data-nav="sources" aria-label="插件" title="播放源插件">
-        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.8h10.4M2.8 8h10.4M2.8 11.2h10.4"/><circle cx="6" cy="4.8" r="1.5"/><circle cx="10.6" cy="8" r="1.5"/><circle cx="5.2" cy="11.2" r="1.5"/></svg>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.4v2.4M9.8 2.4v2.4"/><path d="M4.7 4.8h6.6v2.2a3.3 3.3 0 0 1-6.6 0z"/><path d="M8 10.6v3"/></svg>
       </button>
     </nav>
     <div class="rail-foot">
@@ -1754,24 +1754,6 @@
       </button>
     </div>
   </footer>
-  <div class="details-mask" id="details-mask" hidden>
-    <div class="details" role="dialog" aria-modal="true" aria-labelledby="details-title">
-      <div class="details-head">
-        <div>
-          <div class="eyebrow">播放详情</div>
-          <h3 id="details-title">没有在播放的歌</h3>
-        </div>
-        <button class="control" type="button" id="details-close" aria-label="关闭" title="关闭">
-          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-        </button>
-      </div>
-      <dl class="details-body" id="details-body"></dl>
-      <div class="details-foot">
-        <span>地址只在本页显示，不写入日志</span>
-        <button class="pill accent" type="button" id="details-copy">复制全部</button>
-      </div>
-    </div>
-  </div>
 </div>
 <section class="theater" id="theater" aria-label="播放界面">
   <img class="theater-bg" id="theater-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer">
@@ -1848,6 +1830,27 @@
     </button>
   </div>
 </section>
+<!-- The sheet is a sibling of the shell, not a child: the shell goes inert
+     while the playing screen is open (D-1287), and an inert ancestor would
+     leave the sheet visible but every click and focus inside it dead. -->
+<div class="details-mask" id="details-mask" hidden>
+  <div class="details" role="dialog" aria-modal="true" aria-labelledby="details-title">
+    <div class="details-head">
+      <div>
+        <div class="eyebrow">播放详情</div>
+        <h3 id="details-title">没有在播放的歌</h3>
+      </div>
+      <button class="control" type="button" id="details-close" aria-label="关闭" title="关闭">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <dl class="details-body" id="details-body"></dl>
+    <div class="details-foot">
+      <span>地址只在本页显示，不写入日志</span>
+      <button class="pill accent" type="button" id="details-copy">复制全部</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <audio id="audio" preload="metadata"></audio>
 

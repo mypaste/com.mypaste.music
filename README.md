@@ -1,6 +1,6 @@
 # 音乐播放器
 
-MyPaste extension `com.mypaste.music` (version `1.9.0`).
+MyPaste extension `com.mypaste.music` (version `1.9.1`).
 
 这个页面也列在 ⌘K 启动器里：输入 `>` 找到「音乐」即可打开。
 
