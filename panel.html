@@ -2253,6 +2253,17 @@
     return SOURCE_NAMES[source] || source;
   }
 
+  // Who answered the address, by its own name. A NetEase row can still be
+  // played by the GD Studio aggregator, and a plugin row is the plugin's own
+  // source (洛雪音乐 in 洛雪音源), so naming the provider is the honest answer
+  // to 「来源」 (1.9.3).
+  function providerName(song) {
+    if (!song) return "";
+    if (song.via === "gdstudio") return "GD 音乐台";
+    if (song.via) return song.via;
+    return sourceName(song.source);
+  }
+
   function showToast(text, tone) {
     toast.textContent = text;
     toast.dataset.tone = tone || "";
@@ -3031,11 +3042,11 @@
       paint(theaterQueue, '<div class="source-empty">队列是空的</div>');
       return;
     }
-    theaterEyebrow.textContent = "正在播放 · " + sourceName(song.source);
+    theaterEyebrow.textContent = "正在播放 · " + providerName(song);
     theaterTitle.textContent = song.title;
     theaterArtist.textContent = (song.artist || "未知歌手") + (song.album ? " · " + song.album : "");
     theaterBrowse.hidden = true;
-    theaterVia.textContent = song.via ? "备用接口" : "";
+    theaterVia.textContent = song.via ? "备用接口 · " + providerName(song) : "";
     theaterVia.hidden = !song.via;
     if (song.cover) {
       setImage(theaterBg, song.cover);
@@ -3438,8 +3449,9 @@
       ["平台", sourceName(song.source)],
       ["标识", song.streamId || song.id || "", true],
       ["音质", state.quality || ""],
-      ["来源", song.via ? "备用接口" :
-        (isPluginSource(song.source) ? "插件 · " + sourceName(song.source) : "平台接口")],
+      ["来源", song.via ? "备用接口 · " + providerName(song) :
+        (isPluginSource(song.source) ? "插件 · " + sourceName(song.source) :
+          "平台接口 · " + sourceName(song.source))],
       ["时长", song.duration ? clock(song.duration) : ""],
       ["播放地址", audio.currentSrc || audio.src || "", true],
       ["封面", song.cover || "", true]
@@ -3554,7 +3566,7 @@
         if (playing !== song) {
           adopt(state.results, song, playing);
           adopt(state.chartSongs, song, playing);
-          showToast("原来源没有给出地址，已用备用接口播放");
+          showToast("原来源没有给出地址，已改用 GD 音乐台播放");
         } else hideToast();
         saveState();
         renderAll();
