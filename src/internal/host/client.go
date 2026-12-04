@@ -120,11 +120,18 @@ const (
 )
 
 // NetworkRequest is one HTTPS request to a host the manifest declared.
+//
+// Hosts is the destination list of one request, for an extension that declares
+// network.managed (D-1297). It carries the hosts an installed YesPlayMusic
+// plugin declared for itself, which the manifest cannot know. The host merges
+// them into this call only, redirects included, and refuses them without the
+// grant.
 type NetworkRequest struct {
 	URL     string            `json:"url"`
 	Method  string            `json:"method,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
 	Body    string            `json:"body,omitempty"`
+	Hosts   []string          `json:"hosts,omitempty"`
 }
 
 // NetworkResponse is the bounded answer the host proxy hands back.

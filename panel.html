@@ -1009,22 +1009,75 @@
     font-size: 10.5px;
     font-weight: 600;
   }
-  .source-script {
-    width: 100%;
-    min-height: 96px;
-    padding: 9px 10px;
+  .source-add-actions { display: flex; align-items: center; gap: 8px; }
+  .plugin-url {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--surface-solid);
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface-raised));
     color: var(--ink);
-    font: 500 11.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
-    resize: vertical;
+    font: 500 11.5px/1.2 var(--font-body);
   }
-  .source-script::placeholder { color: var(--ink-soft); opacity: 0.62; }
-  .source-script:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-  .source-add-actions { display: flex; align-items: center; gap: 8px; }
-  .source-file { position: relative; overflow: hidden; cursor: default; }
-  .source-file input { position: absolute; inset: 0; opacity: 0; cursor: default; }
+  .plugin-url::placeholder { color: var(--ink-soft); opacity: 0.62; }
+  .plugin-url:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .plugin-hint { margin: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.6; }
+  .plugin-hint b { color: var(--ink); font-weight: 600; }
+  .plugin-candidate { display: grid; gap: 10px; }
+  .plugin-candidate[hidden] { display: none; }
+  .plugin-candidate-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .plugin-candidate-head h3 { margin: 0; font-size: 14px; font-weight: 650; }
+  .plugin-candidate-head .source-version { font-size: 11px; }
+  .plugin-candidate p { margin: 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.6; }
+  .plugin-facts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .plugin-facts .source-origin { font-family: var(--font-body); font-size: 10.5px; }
+  .plugin-settings { display: grid; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
+  .plugin-settings label { display: grid; gap: 5px; color: var(--ink-soft); font-size: 10.5px; font-weight: 600; }
+  .plugin-settings input,
+  .plugin-settings select {
+    appearance: none;
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface-raised));
+    color: var(--ink);
+    font: 500 11.5px/1.2 var(--font-body);
+    min-width: 0;
+  }
+  .plugin-settings input:focus-visible,
+  .plugin-settings select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+  .plugin-settings .plugin-help { color: var(--ink-soft); font-size: 10px; font-weight: 500; }
+  .plugin-market { display: grid; gap: 10px; }
+  .plugin-market[hidden] { display: none; }
+  .plugin-market-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .plugin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .plugin-card {
+    display: grid;
+    gap: 7px;
+    align-content: start;
+    padding: 12px 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    min-width: 0;
+  }
+  .plugin-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+  .plugin-card-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+  .plugin-card-head .source-origin { flex: 0 0 auto; font-family: var(--font-body); font-size: 11px; }
+  .plugin-card p { margin: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; min-height: 2.4em; }
+  .plugin-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .plugin-card-foot .source-meta { margin: 0; }
+  @media (max-width: 720px) {
+    .plugin-grid { grid-template-columns: 1fr; }
+  }
   .source-hosts {
     padding: 12px 13px;
     border: 1px solid var(--line);
@@ -1154,12 +1207,9 @@
   }
   .source-switch[aria-checked="true"] .track { background: var(--accent); }
   .source-switch[aria-checked="true"] .track::after { transform: translateX(10px); }
-  .source-mode { color: var(--accent); font-size: 10.5px; font-weight: 600; }
-  .source-mode b { font-weight: 650; }
-  .source-add[data-mode="edit"] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-  .source-add[data-mode="edit"] .source-script { min-height: 200px; }
-  .source-mode[hidden],
-  .source-file[hidden],
+  .source-row .plugin-settings { grid-column: 1 / -1; }
+  .source-row .plugin-settings:empty { display: none; }
+  .plugin-check { color: var(--ink-soft); font-size: 11px; }
   .pill[hidden] { display: none; }
 
   /* ---- playback details: the quiet inspector --------------------------- */
@@ -1561,7 +1611,7 @@
       <button class="rail-button" type="button" data-nav="queue" aria-label="队列" title="队列">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.4h10M3 8h7M3 11.6h10"/></svg>
       </button>
-      <button class="rail-button" type="button" data-nav="sources" aria-label="音源" title="音源脚本">
+      <button class="rail-button" type="button" data-nav="sources" aria-label="插件" title="播放源插件">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.8h10.4M2.8 8h10.4M2.8 11.2h10.4"/><circle cx="6" cy="4.8" r="1.5"/><circle cx="10.6" cy="8" r="1.5"/><circle cx="5.2" cy="11.2" r="1.5"/></svg>
       </button>
     </nav>
@@ -1623,41 +1673,43 @@
           <div class="lyrics" id="lyrics"></div>
         </div>
       </section>
-      <section class="view" data-view="sources" id="view-sources" aria-label="音源">
+      <section class="view" data-view="sources" id="view-sources" aria-label="插件">
         <div class="source-view">
           <div class="source-head">
             <div>
-              <div class="eyebrow">洛雪音源</div>
-              <h2>音源脚本</h2>
-              <p>导入 LX Music 自定义音源脚本，取不到地址时由脚本接手。脚本在本扩展的沙箱里运行，联网只经宿主代理，只能访问已声明的地址；脚本本身保存在扩展的私有目录里，不会出现在页面上。</p>
+              <div class="eyebrow">播放源</div>
+              <h2>插件</h2>
+              <p>播放源是一个 YesPlayMusic 插件：仓库里带 plugin.json 的 ES 模块。插件在自己的 JavaScript 运行时里运行，联网只经宿主代理，只能访问插件自己声明的地址；安装前的确认会列出这些地址。</p>
             </div>
-            <button class="pill" type="button" id="source-lxfirst" aria-pressed="false">优先用音源脚本</button>
+            <button class="pill" type="button" id="plugin-topic">浏览插件市场</button>
           </div>
-          <div class="source-add" id="source-add">
-            <div class="source-mode" id="source-mode" hidden>正在编辑 <b id="source-mode-name"></b>：保存后会替换这个音源的原脚本。</div>
-            <label for="source-script"><span id="source-add-label">粘贴脚本</span>
-              <textarea class="source-script" id="source-script" spellcheck="false" placeholder="把 .js 音源脚本粘贴到这里"></textarea>
+          <div class="source-add">
+            <label for="plugin-url">GitHub 地址
+              <div class="source-add-actions">
+                <input class="plugin-url" id="plugin-url" type="text" spellcheck="false"
+                  placeholder="https://github.com/topics/yesplaymusic-plugin 或某个插件仓库">
+                <button class="pill accent" type="button" id="plugin-inspect">检查</button>
+                <button class="pill" type="button" id="plugin-browse">浏览</button>
+              </div>
             </label>
-            <div class="source-add-actions">
-              <label class="pill source-file" id="source-file-label">从文件选择
-                <input type="file" id="source-file" accept=".js,text/javascript,application/javascript">
-              </label>
-              <button class="pill accent" type="button" id="source-import">导入脚本</button>
-              <button class="pill quiet" type="button" id="source-cancel" hidden>取消编辑</button>
-            </div>
+            <p class="plugin-hint">主题页会列出全部带 <b>yesplaymusic-plugin</b> 标签的仓库；填单个仓库地址只检查那一个，带 <b>/tree/分支/目录</b> 时只装该目录里的插件。</p>
           </div>
-          <div class="source-hosts">
-            <div class="eyebrow">已授权的网络目的地</div>
-            <p>插件自带 music.163.com、c.y.qq.com、u.y.qq.com、酷我与备用接口的主机。脚本自己的接口需要你单独授权：脚本提示「不在已授权的主机」时，在 <b>设置 › 扩展 › 音乐播放器 › 音源接口</b> 里填入它要访问的协议加主机（例如 https://api.example.com，最多 4 个），再回来重试。</p>
-          </div>
+          <div class="source-hosts plugin-candidate" id="plugin-candidate" hidden></div>
           <div class="source-summary">
-            <p id="source-summary">还没有音源脚本。可同时启用多个，取址时按下面的顺序依次尝试。</p>
+            <p id="plugin-summary">还没有安装插件。内置的网易云、QQ 音乐、酷我仍可使用。</p>
             <div class="source-stamp">
-              <span id="source-stamp"></span>
-              <button class="pill quiet" type="button" id="source-check">重新检查</button>
+              <span id="plugin-stamp"></span>
+              <button class="pill quiet" type="button" id="plugin-refresh">刷新</button>
             </div>
           </div>
-          <div class="source-list" id="source-list"></div>
+          <div class="source-list" id="plugin-list"></div>
+          <div class="plugin-market" id="plugin-market" hidden>
+            <div class="plugin-market-head">
+              <div class="eyebrow">插件市场 · yesplaymusic-plugin</div>
+              <button class="pill quiet" type="button" id="plugin-more" hidden>加载更多</button>
+            </div>
+            <div class="plugin-grid" id="plugin-repos"></div>
+          </div>
         </div>
       </section>
     </section>
@@ -1851,25 +1903,23 @@
   var sourceSelect = document.getElementById("source-select");
   var toast = document.getElementById("toast");
   var nowTheater = document.getElementById("now-theater");
-  var sourceList = document.getElementById("source-list");
-  var sourceScript = document.getElementById("source-script");
-  var sourceFile = document.getElementById("source-file");
-  var sourceImport = document.getElementById("source-import");
-  var sourceAdd = document.getElementById("source-add");
-  var sourceAddLabel = document.getElementById("source-add-label");
-  var sourceMode = document.getElementById("source-mode");
-  var sourceModeName = document.getElementById("source-mode-name");
-  var sourceCancel = document.getElementById("source-cancel");
-  var sourceFileLabel = document.getElementById("source-file-label");
-  var sourceSummary = document.getElementById("source-summary");
-  var sourceStamp = document.getElementById("source-stamp");
-  var sourceCheck = document.getElementById("source-check");
+  var pluginList = document.getElementById("plugin-list");
+  var pluginCandidate = document.getElementById("plugin-candidate");
+  var pluginSummary = document.getElementById("plugin-summary");
+  var pluginStamp = document.getElementById("plugin-stamp");
+  var pluginUrl = document.getElementById("plugin-url");
+  var pluginInspectButton = document.getElementById("plugin-inspect");
+  var pluginBrowseButton = document.getElementById("plugin-browse");
+  var pluginTopicButton = document.getElementById("plugin-topic");
+  var pluginRefreshButton = document.getElementById("plugin-refresh");
+  var pluginMarket = document.getElementById("plugin-market");
+  var pluginRepos = document.getElementById("plugin-repos");
+  var pluginMore = document.getElementById("plugin-more");
   var detailsMask = document.getElementById("details-mask");
   var detailsTitle = document.getElementById("details-title");
   var detailsBody = document.getElementById("details-body");
   var detailsOpen = document.getElementById("details-open");
   var detailsCopy = document.getElementById("details-copy");
-  var sourceLXFirst = document.getElementById("source-lxfirst");
   var theater = document.getElementById("theater");
   // The library keeps running behind the playing screen, but nothing in it
   // should take a click or a tab stop while the player is the visible page.
@@ -1992,15 +2042,18 @@
     loading: false,
     searched: false,
     albumKey: "",
-    viaLX: "",
-    lxFirst: false,
-    lxSources: [],
-    lxLoaded: false,
-    lxLoading: false,
-    lxHealth: {},
-    lxCheckedAt: 0,
-    lxChecking: false,
-    lxEditing: "",
+    plugins: [],
+    pluginsLoaded: false,
+    pluginsLoading: false,
+    pluginStamped: "",
+    pluginCandidate: null,
+    pluginRepos: [],
+    pluginPage: 0,
+    pluginMore: false,
+    pluginMarketOpen: false,
+    pluginCandidateURL: "",
+    pluginMarketLoading: false,
+    pluginBusy: "",
     theater: true,
     theaterTab: "now"
   };
@@ -2178,7 +2231,24 @@
     return Math.floor(minute / 60) + " 小时 " + (minute % 60) + " 分";
   }
 
-  function sourceName(source) { return SOURCE_NAMES[source] || source; }
+  function isPluginSource(source) {
+    return typeof source === "string" && source.indexOf("plugin:") === 0;
+  }
+
+  function pluginByID(id) {
+    for (var i = 0; i < state.plugins.length; i++) {
+      if (state.plugins[i].id === id) return state.plugins[i];
+    }
+    return null;
+  }
+
+  function sourceName(source) {
+    if (isPluginSource(source)) {
+      var plugin = pluginByID(source.slice(7));
+      return plugin ? plugin.name : "插件";
+    }
+    return SOURCE_NAMES[source] || source;
+  }
 
   function showToast(text, tone) {
     toast.textContent = text;
@@ -2316,8 +2386,7 @@
       recent: state.queue.slice(0, 40),
       searches: state.searches,
       repeat: state.repeat,
-      shuffle: state.shuffle,
-      lxFirst: state.lxFirst
+      shuffle: state.shuffle
     };
   }
 
@@ -2333,7 +2402,9 @@
       var stored = answer && answer.state;
       if (!stored) return;
       if (typeof stored.volume === "number") state.volume = stored.volume;
-      if (SOURCE_ORDER.indexOf(stored.source) >= 0) state.source = stored.source;
+      if (SOURCE_ORDER.indexOf(stored.source) >= 0 || isPluginSource(stored.source)) {
+        state.source = stored.source;
+      }
       if (Array.isArray(stored.favorites)) state.favorites = stored.favorites;
       if (Array.isArray(stored.searches)) {
         state.searches = stored.searches.filter(function (word) {
@@ -2345,18 +2416,40 @@
         state.repeat = stored.repeat;
       }
       if (typeof stored.shuffle === "boolean") state.shuffle = stored.shuffle;
-      if (typeof stored.lxFirst === "boolean") state.lxFirst = stored.lxFirst;
       audio.volume = state.volume;
       volume.value = Math.round(state.volume * 100);
       syncSource();
       syncModeButton();
-      syncLXFirst();
       renderAll();
     }).catch(function () {});
   }
 
+  // rebuildSourceOptions is the one owner of the picker's list: the built-in
+  // platforms first, then every enabled plugin. A plugin's source string is
+  // "plugin:<id>", the same string its songs carry.
+  function rebuildSourceOptions() {
+    var html = SOURCE_ORDER.map(function (name) {
+      return '<option value="' + name + '">' + escapeText(SOURCE_NAMES[name]) + "</option>";
+    }).join("");
+    state.plugins.forEach(function (plugin) {
+      if (!plugin.enabled) return;
+      html += '<option value="plugin:' + escapeText(plugin.id) + '">' +
+        escapeText(plugin.name) + " · 插件</option>";
+    });
+    sourceSelect.innerHTML = html;
+  }
+
   function syncSource() {
+    rebuildSourceOptions();
     sourceSelect.value = state.source;
+    if (sourceSelect.value !== state.source && state.pluginsLoaded) {
+      // The selected plugin was removed or switched off while the page kept
+      // its id; the built-in platform is the safe place to land. Before the
+      // list arrives the stored id is left alone, so loading the state never
+      // costs the reader their plugin.
+      state.source = "netease";
+      sourceSelect.value = state.source;
+    }
   }
 
   function playbackMode() {
@@ -2406,7 +2499,7 @@
     if (view === "home" && state.chartSource !== state.source) {
       loadChart("hot", true);
     }
-    if (view === "sources" && !state.lxLoaded) loadSources();
+    if (view === "sources" && !state.pluginsLoaded) loadPlugins();
     renderAll();
     var active = document.querySelector('.view[data-active="true"]');
     if (active) active.scrollTop = 0;
@@ -2441,6 +2534,12 @@
         (state.view === "results" && button.dataset.nav === "home");
       if (active) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
+      if (button.dataset.nav === "chart") {
+        var chartable = !isPluginSource(state.source);
+        button.disabled = !chartable;
+        button.title = chartable ? "榜单" : "插件没有榜单";
+        button.style.opacity = chartable ? "1" : "0.45";
+      }
     });
     var railNow = document.getElementById("rail-now");
     railNow.disabled = !state.current;
@@ -2471,8 +2570,10 @@
       title = "播放队列";
       note = state.queue.length + " 首";
     } else if (state.view === "sources") {
-      title = "音源";
-      note = "洛雪音源脚本" + (state.lxSources.length ? " · " + state.lxSources.length + " 个" : "");
+      title = "插件";
+      var enabledCount = state.plugins.filter(function (row) { return row.enabled; }).length;
+      note = state.plugins.length ?
+        state.plugins.length + " 个 · 已启用 " + enabledCount + " 个" : "还没有安装播放源插件";
     } else if (state.view === "now") {
       title = "正在播放";
       note = state.current ? sourceName(state.current.source) + (state.quality ? " · " + state.quality : "") : "";
@@ -2554,8 +2655,9 @@
         daily.slice(0, 3).map(function (song) { return artHTML(song); }).join("") + "</div>";
     }
     var dailyNote = state.chartLoading ? "正在准备今天的歌…" :
-      daily.length ? "从《" + daily[0].title + "》开始 · " + daily.length + " 首" :
-        "换个平台再看看";
+      isPluginSource(state.source) ? "插件只提供搜索与播放，没有榜单" :
+        daily.length ? "从《" + daily[0].title + "》开始 · " + daily.length + " 首" :
+          "换个平台再看看";
     var html = '<div class="home">' +
       '<header class="greeting">' +
       '<div class="greeting-date">' + date.date + "</div>" +
@@ -2575,8 +2677,9 @@
       '<article class="hero-card radio">' + radioCard() + "</article>" +
       "</div>" +
       '<div class="channels">' +
-      channel("chart", "热歌榜", "此刻大家正在哼的歌", "bars") +
-      channel("newchart", "新歌榜", "刚上架的新声音", "note") +
+      (isPluginSource(state.source) ? "" :
+        channel("chart", "热歌榜", "此刻大家正在哼的歌", "bars") +
+        channel("newchart", "新歌榜", "刚上架的新声音", "note")) +
       channel("favorites", "我的收藏", state.favorites.length + " 首 " +
         (albums().length ? "· " + albums().length + " 张专辑" : "· 还没有收藏"), "heart") +
       "</div>" +
@@ -2790,8 +2893,8 @@
     nowEyebrow.textContent = "正在播放 · " + sourceName(song.source);
     nowTitle.textContent = song.title;
     nowMeta.textContent = (song.artist || "未知歌手") + (song.album ? " · " + song.album : "");
-    nowQuality.textContent = state.viaLX ? "音源 · " + state.viaLX : (state.quality || "");
-    nowQuality.hidden = !state.viaLX && !state.quality;
+    nowQuality.textContent = state.quality || "";
+    nowQuality.hidden = !state.quality;
     nowQueue.hidden = false;
     nowQueue.textContent = state.queue.some(function (row) { return sameSong(row, song); }) ? "在队列中" : "加入队列";
 
@@ -2929,8 +3032,8 @@
     theaterTitle.textContent = song.title;
     theaterArtist.textContent = (song.artist || "未知歌手") + (song.album ? " · " + song.album : "");
     theaterBrowse.hidden = true;
-    theaterVia.textContent = state.viaLX ? "音源 · " + state.viaLX : "";
-    theaterVia.hidden = !state.viaLX;
+    theaterVia.textContent = song.via ? "备用接口" : "";
+    theaterVia.hidden = !song.via;
     if (song.cover) {
       setImage(theaterBg, song.cover);
       setImage(theaterCover, song.cover);
@@ -2955,251 +3058,362 @@
     paint(theaterQueue, queueHTML || '<div class="source-empty">队列是空的</div>');
   }
 
-  /* ---- the source manager --------------------------------------------- */
+  /* ---- the plugin manager --------------------------------------------- */
 
-  function syncLXFirst() {
-    sourceLXFirst.setAttribute("aria-pressed", state.lxFirst ? "true" : "false");
-    sourceLXFirst.classList.toggle("accent", state.lxFirst);
+  // A source is now a YesPlayMusic plugin installed from GitHub. The page
+  // never sees plugin code, the plugins.json file or any address the runtime
+  // dials: it sends one action per click and draws the cards the runtime
+  // answers with.
+
+  function pluginCall(action, edit) {
+    return invoke({ action: action, plugin: edit || {} }).then(function (answer) {
+      return answer || {};
+    });
   }
 
-  function setLXFirst(on) {
-    state.lxFirst = on;
-    syncLXFirst();
-    saveState();
-    showToast(on ? "取址时先试音源脚本" : "取址时先走平台接口");
+  function applyPluginAnswer(answer) {
+    if (answer && Array.isArray(answer.plugins)) state.plugins = answer.plugins;
+    state.pluginsLoaded = true;
+    state.pluginStamped = Date.now();
+    rebuildSourceOptions();
+    syncSource();
+    renderPlugins();
+    syncChrome();
   }
 
-  function healthRow(id) { return state.lxHealth[id] || null; }
-
-  function healthLabel(row) {
-    if (!row) return ["", "未检查"];
-    if (row.state === "ok") return ["ok", "可用"];
-    if (row.state === "warn") return ["warn", "异常"];
-    return ["fail", "失效"];
+  function loadPlugins(silent) {
+    state.pluginsLoading = true;
+    renderPlugins();
+    return pluginCall("plugin.list").then(function (answer) {
+      state.pluginsLoading = false;
+      applyPluginAnswer(answer);
+      return answer;
+    }).catch(function (error) {
+      state.pluginsLoading = false;
+      renderPlugins();
+      if (!silent) showToast(error.message || "读取插件失败", "error");
+    });
   }
 
-  var LX_PLATFORMS = {
-    wy: "网易云", tx: "QQ 音乐", kw: "酷我", kg: "酷狗", mg: "咪咕", local: "本地"
-  };
-
-  function stampTime(ms) {
+  function clockTime(ms) {
     var date = new Date(ms);
     if (!isFinite(date.getTime())) return "";
-    var hour = date.getHours();
-    var minute = date.getMinutes();
-    return (hour < 10 ? "0" : "") + hour + ":" + (minute < 10 ? "0" : "") + minute;
+    return ("0" + date.getHours()).slice(-2) + ":" + ("0" + date.getMinutes()).slice(-2);
   }
 
-  function loadSources() {
-    state.lxLoading = true;
-    renderSources();
-    return invoke({ action: "source.list" }).then(function (answer) {
-      state.lxSources = (answer && answer.lxSources) || [];
-      state.lxLoaded = true;
-      state.lxLoading = false;
-      renderSources();
-      syncChrome();
-      return checkSources();
-    }).catch(function (error) {
-      state.lxLoading = false;
-      renderSources();
-      showToast(error.message || "读取音源失败", "error");
-    });
+  function starLabel(count) {
+    if (count >= 1000) return (count / 1000).toFixed(1) + "k";
+    return String(count || 0);
   }
 
-  // checkSources asks the runtime to load every stored script in its sandbox.
-  // It dials nothing and spends no host call, so it is safe to run on every
-  // visit; the answer dates the status line.
-  function checkSources() {
-    if (!state.lxSources.length) {
-      state.lxHealth = {};
-      state.lxCheckedAt = 0;
-      renderSources();
-      return Promise.resolve();
-    }
-    state.lxChecking = true;
-    renderSources();
-    return invoke({ action: "source.check" }).then(function (answer) {
-      state.lxChecking = false;
-      state.lxHealth = {};
-      ((answer && answer.health) || []).forEach(function (row) { state.lxHealth[row.id] = row; });
-      state.lxCheckedAt = (answer && answer.checkedAt) || Date.now();
-      renderSources();
-    }).catch(function (error) {
-      state.lxChecking = false;
-      renderSources();
-      showToast(error.message || "检查音源失败", "error");
-    });
-  }
-
-  function renderSourceSummary() {
-    var total = state.lxSources.length;
-    var enabled = state.lxSources.filter(function (row) { return row.enabled; }).length;
-    if (!total) {
-      sourceSummary.textContent = "还没有音源脚本。可同时启用多个，取址时按列表顺序依次尝试。";
+  // settingField is the one control every plugin setting gets, on the install
+  // confirmation and on an installed card alike.
+  function settingField(setting, value, attrs) {
+    var key = escapeText(setting.key);
+    var label = escapeText(setting.label || setting.key);
+    var help = setting.help ? '<span class="plugin-help">' + escapeText(setting.help) + "</span>" : "";
+    var input;
+    value = value == null ? "" : String(value);
+    if (setting.type === "select") {
+      input = "<select " + attrs + ' data-key="' + key + '">' +
+        (setting.options || []).map(function (option) {
+          return '<option value="' + escapeText(option.value) + '"' +
+            (option.value === value ? " selected" : "") + ">" +
+            escapeText(option.label || option.value) + "</option>";
+        }).join("") + "</select>";
+    } else if (setting.type === "boolean") {
+      input = "<select " + attrs + ' data-key="' + key + '">' +
+        '<option value="true"' + (value === "true" ? " selected" : "") + ">是</option>" +
+        '<option value="false"' + (value !== "true" ? " selected" : "") + ">否</option></select>";
     } else {
-      var counts = { ok: 0, warn: 0, fail: 0 };
-      Object.keys(state.lxHealth).forEach(function (id) {
-        var word = state.lxHealth[id].state;
-        if (counts[word] !== undefined) counts[word]++;
-      });
-      var text = "共 " + total + " 个 · 已启用 <b>" + enabled +
-        "</b> 个 · 可同时启用多个，按列表顺序依次尝试";
-      var states = [];
-      if (counts.ok) states.push(counts.ok + " 可用");
-      if (counts.warn) states.push(counts.warn + " 异常");
-      if (counts.fail) states.push(counts.fail + " 失效");
-      if (state.lxCheckedAt && states.length) text += " · " + states.join(" · ");
-      sourceSummary.innerHTML = text;
+      input = "<input " + attrs + ' data-key="' + key + '" type="' +
+        (setting.type === "password" ? "password" : "text") + '" value="' +
+        escapeText(value) + '" spellcheck="false" autocomplete="off">';
     }
-    if (state.lxChecking) {
-      sourceStamp.textContent = "正在检查…";
-      sourceCheck.disabled = true;
-    } else if (state.lxCheckedAt) {
-      sourceStamp.textContent = "状态更新于 " + stampTime(state.lxCheckedAt);
-      sourceCheck.disabled = !total;
-    } else {
-      sourceStamp.textContent = "";
-      sourceCheck.disabled = !total;
-    }
+    return "<label>" + label + input + help + "</label>";
   }
 
-  function renderSources() {
-    renderSourceSummary();
-    if (!state.lxSources.length) {
-      paint(sourceList, '<div class="source-empty">' +
-        (state.lxLoading ? "正在读取音源…" :
-          "还没有音源脚本。导入一个 LX Music 音源后，取不到地址时会由它接手。") + "</div>");
+  function settingLabel(plugin, key) {
+    var list = plugin.settings || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === key) return list[i].label || key;
+    }
+    return key;
+  }
+
+  function renderPluginSummary() {
+    var total = state.plugins.length;
+    var enabled = state.plugins.filter(function (row) { return row.enabled; }).length;
+    if (state.pluginsLoading) {
+      pluginSummary.innerHTML = "正在读取插件…";
+    } else if (!total) {
+      pluginSummary.innerHTML =
+        "还没有安装插件。上面的地址可以浏览插件市场，也可以直接填一个插件仓库。";
+    } else {
+      pluginSummary.innerHTML = "共 " + total + " 个 · 已启用 <b>" + enabled +
+        "</b> 个 · 在右上角的平台菜单里选择，搜索与播放都走选中的插件";
+    }
+    pluginStamp.textContent = state.pluginStamped && total ?
+      "更新于 " + clockTime(state.pluginStamped) : "";
+  }
+
+  function pluginRow(plugin, index) {
+    var hosts = (plugin.hosts || []).map(function (host) {
+      return '<span class="source-origin">' + escapeText(host) + "</span>";
+    }).join("");
+    var warnings = "";
+    (plugin.missing || []).forEach(function (key) {
+      warnings += '<div class="source-warn">还需要填写：' + escapeText(settingLabel(plugin, key)) + "</div>";
+    });
+    if (plugin.error) {
+      warnings += '<div class="source-warn">' + escapeText(plugin.error) + "</div>";
+    }
+    var meta = [plugin.author, plugin.stars ? "★ " + starLabel(plugin.stars) : "",
+      plugin.source || ""].filter(Boolean).join(" · ") || "来源未记录";
+    var settings = (plugin.settings || []).map(function (setting) {
+      return settingField(setting, (plugin.values || {})[setting.key],
+        'data-plugin-setting="' + escapeText(plugin.id) + '"');
+    }).join("");
+    var inspectButton = plugin.source ?
+      '<button class="pill quiet" type="button" data-plugin-inspect="' +
+      escapeText(plugin.source) + '">检查更新</button>' : "";
+    return '<div class="source-row" data-enabled="' + (plugin.enabled ? "true" : "false") + '">' +
+      '<div><div class="source-row-head">' +
+      '<div class="source-name"><span class="source-order">' + (index + 1) + "</span>" +
+      "<span>" + escapeText(plugin.name) + "</span>" +
+      (plugin.version ? '<span class="source-version">v' + escapeText(plugin.version) + "</span>" : "") +
+      "</div></div>" +
+      '<div class="source-meta">' + escapeText(meta) + "</div>" +
+      (hosts ? '<div class="source-origins">' + hosts + "</div>" : "") +
+      warnings + "</div>" +
+      '<div class="source-actions">' +
+      '<button class="source-switch" type="button" role="switch" data-plugin-toggle="' +
+      escapeText(plugin.id) + '" aria-checked="' + (plugin.enabled ? "true" : "false") + '">' +
+      '<span class="track" aria-hidden="true"></span>' +
+      (plugin.enabled ? "已启用" : "已停用") + "</button>" +
+      inspectButton +
+      '<button class="pill quiet" type="button" data-plugin-remove="' +
+      escapeText(plugin.id) + '">卸载</button>' +
+      "</div>" +
+      (settings ? '<div class="plugin-settings">' + settings + "</div>" : "") +
+      "</div>";
+  }
+
+  function renderPlugins() {
+    renderPluginSummary();
+    if (!state.plugins.length) {
+      paint(pluginList, '<div class="source-empty">' +
+        (state.pluginsLoading ? "正在读取插件…" : "还没有安装插件。") + "</div>");
       return;
     }
-    var html = "";
-    state.lxSources.forEach(function (source, index) {
-      var origins = (source.origins || []).map(function (origin) {
-        return '<span class="source-origin">' + escapeText(origin) + "</span>";
-      }).join("");
-      var warnings = (source.warnings || []).map(function (warning) {
-        return '<div class="source-warn">' + escapeText(warning) + "</div>";
-      }).join("");
-      var meta = [source.author, source.description].filter(Boolean).join(" · ") || "未署名";
-      var row = healthRow(source.id);
-      var status = healthLabel(row);
-      var note = "";
-      if (row && row.detail) note = row.detail;
-      else if (row && (row.platforms || []).length) {
-        note = "支持 " + row.platforms.map(function (word) {
-          return LX_PLATFORMS[word] || word;
-        }).join("、");
+    paint(pluginList, state.plugins.map(pluginRow).join(""));
+  }
+
+  function candidateHTML(candidate) {
+    var facts = [];
+    if (candidate.author) facts.push("作者 " + candidate.author);
+    if (candidate.stars) facts.push("★ " + starLabel(candidate.stars));
+    if (candidate.files) facts.push(candidate.files + " 个文件");
+    if (candidate.source) facts.push(candidate.source);
+    var hosts = (candidate.hosts || []).map(function (host) {
+      return '<span class="source-origin">' + escapeText(host) + "</span>";
+    }).join("");
+    var missing = candidate.missing || [];
+    // The fields sit right below, so the warning only says that settings are
+    // needed; each missing field marks itself instead of repeating its name.
+    var warnings = missing.length ?
+      '<div class="source-warn">这个插件还需要填写设置才能使用；安装时一起保存，之后也能在卡片上改。</div>' : "";
+    var settings = (candidate.settings || []).map(function (setting) {
+      var field = setting;
+      if (missing.indexOf(setting.key) >= 0) {
+        field = Object.assign({}, setting, { label: (setting.label || setting.key) + "（必填）" });
       }
-      var noteHTML = note ? '<div class="source-health" data-state="' + status[0] +
-        '">' + escapeText(note) + "</div>" : "";
-      html += '<div class="source-row" data-enabled="' + (source.enabled ? "true" : "false") + '">' +
-        '<div><div class="source-row-head">' +
-        '<div class="source-name"><span class="source-order">' + (index + 1) + "</span>" +
-        "<span>" + escapeText(source.name) + "</span>" +
-        (source.version ? '<span class="source-version">v' + escapeText(source.version) + "</span>" : "") +
-        "</div>" +
-        '<span class="source-status" data-state="' + status[0] + '">' + status[1] + "</span>" +
-        "</div>" +
-        '<div class="source-meta">' + escapeText(meta) + "</div>" +
-        (origins ? '<div class="source-origins">' + origins + "</div>" : "") +
-        noteHTML + warnings + "</div>" +
-        '<div class="source-actions">' +
-        '<button class="source-switch" type="button" role="switch" data-source-toggle="' +
-        escapeText(source.id) + '" aria-checked="' + (source.enabled ? "true" : "false") + '">' +
-        '<span class="track" aria-hidden="true"></span>' +
-        (source.enabled ? "已启用" : "已停用") + "</button>" +
-        '<button class="pill quiet" type="button" data-source-edit="' + escapeText(source.id) + '">编辑</button>' +
-        '<button class="pill quiet" type="button" data-source-remove="' + escapeText(source.id) + '">删除</button>' +
-        "</div></div>";
-    });
-    paint(sourceList, html);
+      return settingField(field, setting.type === "boolean" ? "false" : "", "data-candidate-setting");
+    }).join("");
+    var action = candidate.update ? "更新" : "安装";
+    return '<div class="plugin-candidate-head">' +
+      "<h3>" + escapeText(candidate.name) + "</h3>" +
+      (candidate.version ? '<span class="source-version">v' + escapeText(candidate.version) + "</span>" : "") +
+      "</div>" +
+      (candidate.description ? "<p>" + escapeText(candidate.description) + "</p>" : "") +
+      (facts.length ? '<div class="plugin-facts"><span class="source-origin">' +
+        escapeText(facts.join(" · ")) + "</span></div>" : "") +
+      (hosts ? '<div><div class="eyebrow">会访问的网络目的地</div>' +
+        '<div class="source-origins">' + hosts + "</div></div>" : "") +
+      warnings +
+      (settings ? '<div class="plugin-settings">' + settings + "</div>" : "") +
+      '<div class="source-add-actions">' +
+      '<button class="pill accent" type="button" id="plugin-confirm">' + action + "</button>" +
+      '<button class="pill quiet" type="button" id="plugin-dismiss">取消</button>' +
+      (candidate.installed ? '<span class="plugin-check">已安装 v' + escapeText(candidate.installed) + "</span>" : "") +
+      "</div>";
   }
 
-  function setSourceFormMode(id) {
-    var editing = !!id;
-    var source = editing ? state.lxSources.filter(function (row) { return row.id === id; })[0] : null;
-    sourceAdd.dataset.mode = editing ? "edit" : "add";
-    sourceMode.hidden = !editing;
-    sourceModeName.textContent = (source && source.name) || "";
-    sourceAddLabel.textContent = editing ? "编辑脚本" : "粘贴脚本";
-    sourceImport.textContent = editing ? "保存修改" : "导入脚本";
-    sourceCancel.hidden = !editing;
-    sourceFileLabel.hidden = editing;
+  function renderCandidate() {
+    var candidate = state.pluginCandidate;
+    if (!candidate) {
+      pluginCandidate.hidden = true;
+      pluginCandidate.innerHTML = "";
+      return;
+    }
+    pluginCandidate.hidden = false;
+    paint(pluginCandidate, candidateHTML(candidate));
   }
 
-  function resetSourceForm() {
-    state.lxEditing = "";
-    sourceScript.value = "";
-    sourceFile.value = "";
-    setSourceFormMode("");
+  function renderMarket() {
+    pluginMarket.hidden = !state.pluginMarketOpen && !state.pluginRepos.length;
+    pluginMore.hidden = !state.pluginMore;
+    pluginMore.disabled = state.pluginMarketLoading;
+    if (state.pluginMarketLoading && !state.pluginRepos.length) {
+      paint(pluginRepos, '<div class="source-empty">正在向 GitHub 询问…</div>');
+      return;
+    }
+    if (!state.pluginRepos.length) {
+      paint(pluginRepos, '<div class="source-empty">没有找到带 yesplaymusic-plugin 标签的仓库。</div>');
+      return;
+    }
+    paint(pluginRepos, state.pluginRepos.map(function (repo) {
+      var url = repo.url || ("https://github.com/" + repo.fullName);
+      var installed = repo.installed ? "已安装 v" + repo.installed :
+        repo.archived ? "已归档" : "";
+      var install = repo.installed ? "" :
+        '<button class="pill accent" type="button" data-plugin-install="' +
+        escapeText(url) + '">安装</button>';
+      return '<article class="plugin-card">' +
+        '<div class="plugin-card-head"><b>' + escapeText(repo.fullName) + "</b>" +
+        '<span class="source-origin">★ ' + starLabel(repo.stars) + "</span></div>" +
+        "<p>" + escapeText(repo.description || "没有简介") + "</p>" +
+        '<div class="plugin-card-foot"><span class="source-meta">' + escapeText(installed) + "</span>" +
+        '<span class="source-actions">' +
+        '<button class="pill quiet" type="button" data-plugin-inspect="' +
+        escapeText(url) + '">检查</button>' + install + "</span></div></article>";
+    }).join(""));
   }
 
-  function beginEditSource(id) {
-    var source = state.lxSources.filter(function (row) { return row.id === id; })[0];
-    if (!source) return;
-    sourceImport.disabled = true;
-    invoke({ action: "source.script", sourceEdit: { id: id } }).then(function (answer) {
-      sourceImport.disabled = false;
-      state.lxEditing = id;
-      sourceScript.value = (answer && answer.script) || "";
-      setSourceFormMode(id);
-      sourceAdd.scrollIntoView({ block: "nearest" });
-      sourceScript.focus();
+  // browseTopic fills the market grid, either the first page or one more.
+  function browseTopic(page) {
+    var first = page <= 1;
+    state.pluginMarketLoading = true;
+    state.pluginMarketOpen = true;
+    if (first) state.pluginRepos = [];
+    renderMarket();
+    return pluginCall("plugin.browse", { page: page }).then(function (answer) {
+      state.pluginMarketLoading = false;
+      var repos = Array.isArray(answer.repos) ? answer.repos : [];
+      state.pluginRepos = first ? repos : state.pluginRepos.concat(repos);
+      state.pluginPage = answer.page || page;
+      state.pluginMore = !!answer.more && repos.length > 0;
+      renderMarket();
     }).catch(function (error) {
-      sourceImport.disabled = false;
-      showToast(error.message || "读取脚本失败", "error");
-    });
-  }
-
-  function cancelEditSource() {
-    resetSourceForm();
-    showToast("已取消编辑");
-  }
-
-  function saveSource(script) {
-    if (!String(script || "").trim()) { showToast("先粘贴或选择一个音源脚本"); return; }
-    sourceImport.disabled = true;
-    var edit = state.lxEditing ? { id: state.lxEditing, script: script } : { script: script };
-    var editing = !!state.lxEditing;
-    invoke({ action: "source.save", sourceEdit: edit }).then(function (answer) {
-      sourceImport.disabled = false;
-      state.lxSources = (answer && answer.lxSources) || [];
-      state.lxLoaded = true;
-      resetSourceForm();
-      renderSources();
-      syncChrome();
-      showToast(editing ? "音源已更新" : "音源已导入");
-      return checkSources();
-    }).catch(function (error) {
-      sourceImport.disabled = false;
-      showToast(error.message || (editing ? "保存失败" : "导入失败"), "error");
+      state.pluginMarketLoading = false;
+      renderMarket();
+      showToast(error.message || "浏览插件市场失败", "error");
     });
   }
 
-  function toggleSource(id) {
-    var source = state.lxSources.filter(function (row) { return row.id === id; })[0];
-    if (!source) return;
-    invoke({ action: "source.toggle", sourceEdit: { id: id, enabled: !source.enabled } })
-      .then(function (answer) {
-        state.lxSources = (answer && answer.lxSources) || [];
-        renderSources();
-        syncChrome();
-        showToast(source.enabled ? "音源已停用" : "音源已启用");
-      }).catch(function (error) {
-        showToast(error.message || "切换失败", "error");
-      });
+  // inspectURL asks the runtime to download one package and shows what the
+  // confirmation will say: name, stars, destinations and settings. A topic
+  // address instead opens the market.
+  function inspectURL(url) {
+    var value = String(url || "").trim();
+    if (!value) {
+      showToast("先填写 GitHub 地址");
+      pluginUrl.focus();
+      return Promise.resolve();
+    }
+    showToast("正在读取插件…");
+    return pluginCall("plugin.inspect", { url: value }).then(function (answer) {
+      if (answer.repos) {
+        state.pluginMarketLoading = false;
+        state.pluginMarketOpen = true;
+        state.pluginRepos = answer.repos;
+        state.pluginPage = answer.page || 1;
+        state.pluginMore = !!answer.more;
+        renderMarket();
+        hideToast();
+        return;
+      }
+      if (!answer.candidate) throw new Error("没有读到插件的信息");
+      state.pluginCandidate = answer.candidate;
+      state.pluginCandidateURL = value;
+      renderCandidate();
+      hideToast();
+      pluginCandidate.scrollIntoView({ block: "nearest" });
+    }).catch(function (error) {
+      showToast(error.message || "读取插件失败", "error");
+    });
   }
 
-  function removeSource(id) {
-    invoke({ action: "source.remove", sourceEdit: { id: id } }).then(function (answer) {
-      state.lxSources = (answer && answer.lxSources) || [];
-      delete state.lxHealth[id];
-      if (state.lxEditing === id) resetSourceForm();
-      renderSources();
-      syncChrome();
-      showToast("音源已删除");
+  function candidateValues() {
+    var values = {};
+    pluginCandidate.querySelectorAll("[data-candidate-setting]").forEach(function (field) {
+      values[field.dataset.key] = field.value;
+    });
+    return values;
+  }
+
+  function confirmInstall() {
+    var candidate = state.pluginCandidate;
+    var url = state.pluginCandidateURL;
+    if (!candidate || !url) return;
+    var button = document.getElementById("plugin-confirm");
+    if (button) button.disabled = true;
+    showToast(candidate.update ? "正在更新…" : "正在安装…");
+    pluginCall("plugin.install", { url: url, values: candidateValues() }).then(function (answer) {
+      state.pluginCandidate = null;
+      renderCandidate();
+      applyPluginAnswer(answer);
+      if (state.pluginMarketOpen) browseTopic(1);
+      showToast(candidate.update ? "插件已更新" : "插件已安装");
     }).catch(function (error) {
-      showToast(error.message || "删除失败", "error");
+      if (button) button.disabled = false;
+      showToast(error.message || "安装失败", "error");
+    });
+  }
+
+  function installURL(url) {
+    var value = String(url || "").trim();
+    if (!value) return;
+    showToast("正在安装…");
+    pluginCall("plugin.install", { url: value }).then(function (answer) {
+      applyPluginAnswer(answer);
+      if (state.pluginMarketOpen) browseTopic(1);
+      showToast("插件已安装");
+    }).catch(function (error) {
+      showToast(error.message || "安装失败", "error");
+    });
+  }
+
+  function togglePlugin(id) {
+    var plugin = pluginByID(id);
+    if (!plugin) return;
+    pluginCall("plugin.toggle", { id: id, enabled: !plugin.enabled }).then(function (answer) {
+      applyPluginAnswer(answer);
+      showToast(plugin.enabled ? "插件已停用" : "插件已启用");
+    }).catch(function (error) {
+      showToast(error.message || "切换失败", "error");
+    });
+  }
+
+  function removePlugin(id) {
+    pluginCall("plugin.remove", { id: id }).then(function (answer) {
+      applyPluginAnswer(answer);
+      showToast("插件已卸载");
+    }).catch(function (error) {
+      showToast(error.message || "卸载失败", "error");
+    });
+  }
+
+  function savePluginSettings(id, row) {
+    var values = {};
+    row.querySelectorAll("[data-plugin-setting]").forEach(function (field) {
+      values[field.dataset.key] = field.value;
+    });
+    pluginCall("plugin.settings", { id: id, values: values }).then(function (answer) {
+      applyPluginAnswer(answer);
+      showToast("设置已保存");
+    }).catch(function (error) {
+      showToast(error.message || "保存设置失败", "error");
     });
   }
 
@@ -3221,7 +3435,8 @@
       ["平台", sourceName(song.source)],
       ["标识", song.streamId || song.id || "", true],
       ["音质", state.quality || ""],
-      ["来源", state.viaLX ? "音源脚本 · " + state.viaLX : (song.via ? "备用接口" : "平台接口")],
+      ["来源", song.via ? "备用接口" :
+        (isPluginSource(song.source) ? "插件 · " + sourceName(song.source) : "平台接口")],
       ["时长", song.duration ? clock(song.duration) : ""],
       ["播放地址", audio.currentSrc || audio.src || "", true],
       ["封面", song.cover || "", true]
@@ -3261,7 +3476,7 @@
     else if (state.view === "favorites") renderShelf();
     else if (state.view === "album") renderAlbum();
     else if (state.view === "queue") renderQueue();
-    else if (state.view === "sources") renderSources();
+    else if (state.view === "sources") renderPlugins();
     else if (state.view === "now") renderNow();
   }
 
@@ -3308,7 +3523,7 @@
     var playing = song;
     var kept = { src: audio.src, time: audio.currentTime, paused: audio.paused };
     showToast("正在解析播放地址…");
-    return invoke({ action: "stream", source: song.source, song: song, lxFirst: state.lxFirst }).then(function (answer) {
+    return invoke({ action: "stream", source: song.source, song: song }).then(function (answer) {
       if (ticket !== switchTicket) return;
       if (!answer || !answer.url) throw new Error("没有拿到播放地址");
       var queue = target ? target.queue.slice() : state.queue.slice();
@@ -3331,13 +3546,12 @@
         }
         state.current = playing;
         state.quality = answer.quality || "";
-        state.viaLX = answer.lx || "";
         state.lyric = [];
         state.lyricIndex = -1;
         if (playing !== song) {
           adopt(state.results, song, playing);
           adopt(state.chartSongs, song, playing);
-          showToast("原平台没有给出地址，已用备用接口播放");
+          showToast("原来源没有给出地址，已用备用接口播放");
         } else hideToast();
         saveState();
         renderAll();
@@ -3528,6 +3742,15 @@
   function loadChart(kind, silent) {
     state.chartKind = kind;
     if (!silent) state.view = "chart";
+    if (isPluginSource(state.source)) {
+      // YesPlayMusic plugins describe search and playback, not a ranked
+      // chart; asking one would only spend a host call to get nothing.
+      state.chartLoading = false;
+      state.chartSongs = [];
+      state.chartSource = "";
+      renderAll();
+      return Promise.resolve();
+    }
     state.chartLoading = true;
     state.chartSongs = [];
     var source = state.source;
@@ -3617,16 +3840,29 @@
       playFrom(state.queue, parseInt(node.dataset.theaterIndex, 10), { from: "now" });
       return;
     }
-    if ((node = event.target.closest("[data-source-toggle]"))) {
-      toggleSource(node.dataset.sourceToggle);
+    if ((node = event.target.closest("[data-plugin-toggle]"))) {
+      togglePlugin(node.dataset.pluginToggle);
       return;
     }
-    if ((node = event.target.closest("[data-source-edit]"))) {
-      beginEditSource(node.dataset.sourceEdit);
+    if ((node = event.target.closest("[data-plugin-remove]"))) {
+      removePlugin(node.dataset.pluginRemove);
       return;
     }
-    if ((node = event.target.closest("[data-source-remove]"))) {
-      removeSource(node.dataset.sourceRemove);
+    if ((node = event.target.closest("[data-plugin-inspect]"))) {
+      inspectURL(node.dataset.pluginInspect);
+      return;
+    }
+    if ((node = event.target.closest("[data-plugin-install]"))) {
+      installURL(node.dataset.pluginInstall);
+      return;
+    }
+    if ((node = event.target.closest("#plugin-confirm"))) {
+      confirmInstall();
+      return;
+    }
+    if ((node = event.target.closest("#plugin-dismiss"))) {
+      state.pluginCandidate = null;
+      renderCandidate();
       return;
     }
     if ((node = event.target.closest("[data-nav]"))) {
@@ -3829,32 +4065,34 @@
     var entry = state.lyric[parseInt(line.dataset.seek, 10)];
     if (entry) seekTo(entry.time);
   });
-  sourceLXFirst.addEventListener("click", function () { setLXFirst(!state.lxFirst); });
-  sourceImport.addEventListener("click", function () { saveSource(sourceScript.value); });
-  sourceCancel.addEventListener("click", cancelEditSource);
-  sourceCheck.addEventListener("click", function () { checkSources(); });
+  pluginInspectButton.addEventListener("click", function () { inspectURL(pluginUrl.value); });
+  pluginBrowseButton.addEventListener("click", function () { browseTopic(1); });
+  pluginTopicButton.addEventListener("click", function () {
+    pluginUrl.value = "https://github.com/topics/yesplaymusic-plugin";
+    browseTopic(1);
+  });
+  pluginUrl.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    inspectURL(pluginUrl.value);
+  });
+  pluginRefreshButton.addEventListener("click", function () { loadPlugins(); });
+  pluginMore.addEventListener("click", function () {
+    if (state.pluginMarketLoading) return;
+    browseTopic((state.pluginPage || 1) + 1);
+  });
+  pluginList.addEventListener("change", function (event) {
+    var field = event.target.closest("[data-plugin-setting]");
+    if (!field) return;
+    var row = field.closest(".source-row");
+    if (row) savePluginSettings(field.dataset.pluginSetting, row);
+  });
   detailsOpen.addEventListener("click", openDetails);
   document.getElementById("theater-info").addEventListener("click", openDetails);
   document.getElementById("details-close").addEventListener("click", closeDetails);
   detailsCopy.addEventListener("click", copyDetails);
   detailsMask.addEventListener("click", function (event) {
     if (event.target === detailsMask) closeDetails();
-  });
-  sourceFile.addEventListener("change", function () {
-    var file = sourceFile.files && sourceFile.files[0];
-    if (!file) return;
-    if (file.size > 96 * 1024) {
-      showToast("脚本太大，上限 96 KiB", "error");
-      sourceFile.value = "";
-      return;
-    }
-    var reader = new FileReader();
-    reader.onload = function () {
-      sourceScript.value = String(reader.result || "");
-      showToast("已读取，点「导入脚本」保存");
-    };
-    reader.onerror = function () { showToast("读取文件失败", "error"); };
-    reader.readAsText(file, "utf-8");
   });
   document.getElementById("queue-button").addEventListener("click", function () { go("queue"); });
   document.getElementById("previous").addEventListener("click", function () {
@@ -3953,9 +4191,9 @@
   volume.value = Math.round(state.volume * 100);
   updateProgress();
   syncModeButton();
-  syncLXFirst();
   renderAll();
   announce();
+  loadPlugins(true);
   // A detach's draft may arrive while the saved document is still loading;
   // the stored queue would overwrite a draft applied before it, so the draft
   // waits for the load to settle either way.

@@ -18,12 +18,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/mypaste/com.mypaste.music/src/internal/host"
-	"github.com/mypaste/com.mypaste.music/src/internal/lx"
 	"github.com/mypaste/com.mypaste.music/src/internal/music"
 )
 
 // Version is the extension version written into archive manifests.
-const Version = "1.8.0"
+const Version = "1.9.0"
 
 const commandRequest = "music.request"
 
@@ -63,19 +62,8 @@ type request struct {
 	Song    music.Song `json:"song,omitempty"`
 	State   *state     `json:"state,omitempty"`
 
-	// LXFirst asks the stream action to try the enabled LX source scripts
-	// before the platform's own API.
-	LXFirst bool `json:"lxFirst,omitempty"`
-	// SourceEdit is the payload of the source.* actions.
-	SourceEdit *sourceEdit `json:"sourceEdit,omitempty"`
-}
-
-// sourceEdit is one source-manager operation: save a script (optionally
-// keeping an existing row's id), remove a row, or flip its switch.
-type sourceEdit struct {
-	ID      string `json:"id,omitempty"`
-	Script  string `json:"script,omitempty"`
-	Enabled *bool  `json:"enabled,omitempty"`
+	// Plugin is the payload of the plugin.* actions.
+	Plugin *pluginEdit `json:"plugin,omitempty"`
 }
 
 type state struct {
@@ -86,7 +74,6 @@ type state struct {
 	Searches  []string     `json:"searches"`
 	Repeat    string       `json:"repeat"`
 	Shuffle   bool         `json:"shuffle"`
-	LXFirst   bool         `json:"lxFirst"`
 }
 
 func defaultState() state {
@@ -103,18 +90,7 @@ type answer struct {
 	// the cover, lyric and saved queue all name that row.
 	Song  *music.Song `json:"song,omitempty"`
 	Lyric string      `json:"lyric,omitempty"`
-	// LX names the source script that resolved the address, when one did.
-	LX string `json:"lx,omitempty"`
-	// LXSources is the source-manager list; scripts themselves never leave
-	// the package's private storage.
-	LXSources []lx.Info `json:"lxSources,omitempty"`
-	// Health answers source.check: one row per stored script, and the moment
-	// the check ran so the page can date the status line.
-	Health    []sourceHealth `json:"health,omitempty"`
-	CheckedAt int64          `json:"checkedAt,omitempty"`
-	// Script answers source.script for the one row being edited.
-	Script string `json:"script,omitempty"`
-	State  *state `json:"state,omitempty"`
+	State *state      `json:"state,omitempty"`
 }
 
 type failure struct {
@@ -183,6 +159,9 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 	if err := json.Unmarshal([]byte(call.Input.Text), &asked); err != nil {
 		return "", errors.New("请求内容无法解析")
 	}
+	if strings.HasPrefix(asked.Action, "plugin.") {
+		return runPlugins(ctx, client, asked.Action, asked.Plugin)
+	}
 	sources, err := music.New(client.Fetch)
 	if err != nil {
 		return "", err
@@ -209,10 +188,6 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 		}
 		return encode(answer{State: &current})
 	case "search":
-		source, ok := sources[asked.Source]
-		if !ok {
-			return "", errors.New("未知的音乐平台")
-		}
 		keyword := strings.TrimSpace(asked.Keyword)
 		if keyword == "" || utf8.RuneCountInString(keyword) > maxKeywordRunes {
 			return "", errors.New("请输入 1–80 个字的搜索词")
@@ -220,6 +195,24 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 		limit := asked.Limit
 		if limit < 1 || limit > maxSearchLimit {
 			limit = 30
+		}
+		if id, ok := pluginSource(asked.Source); ok {
+			store, err := loadPlugins(ctx, client)
+			if err != nil {
+				return "", err
+			}
+			songs, err := pluginSearch(ctx, client, store, id, keyword, limit)
+			if err != nil {
+				return "", err
+			}
+			if songs == nil {
+				songs = []music.Song{}
+			}
+			return encode(answer{Songs: songs})
+		}
+		source, ok := sources[asked.Source]
+		if !ok {
+			return "", errors.New("未知的音乐平台")
 		}
 		songs, searchErr := source.Search(ctx, keyword, limit)
 		// A platform that answers nothing (blocked, rate-limited, or simply
@@ -238,6 +231,11 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 		}
 		return encode(answer{Songs: songs})
 	case "chart":
+		if _, ok := pluginSource(asked.Source); ok {
+			// YesPlayMusic plugins describe a homepage, not a ranked chart;
+			// the page hides the chart entry for them.
+			return encode(answer{Songs: []music.Song{}})
+		}
 		source, ok := sources[asked.Source]
 		if !ok {
 			return "", errors.New("未知的音乐平台")
@@ -258,129 +256,49 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 		}
 		return encode(answer{Songs: songs})
 	case "stream":
+		if err := validSong(asked.Song); err != nil {
+			return "", err
+		}
+		if id, ok := pluginSource(asked.Source); ok {
+			store, err := loadPlugins(ctx, client)
+			if err != nil {
+				return "", err
+			}
+			stream, err := pluginStream(ctx, client, store, id, asked.Song)
+			if err != nil {
+				// A plugin that cannot play this row does not end playback: the
+				// aggregator is asked once, as it is for a platform.
+				if matched, alt, altErr := fallback.Rescue(ctx, asked.Song); altErr == nil {
+					return encode(answer{URL: alt.URL, Quality: alt.Quality, Song: &matched})
+				}
+				return "", err
+			}
+			return encode(answer{URL: stream.URL, Quality: stream.Quality})
+		}
 		source, ok := sources[asked.Source]
 		if !ok {
 			return "", errors.New("未知的音乐平台")
 		}
-		if err := validSong(asked.Song); err != nil {
-			return "", err
-		}
-		// A preference for source scripts is a preference, not a lock: when
-		// no script can answer, the platform's own API still plays the song.
-		var lxStore lx.Store
-		haveStore := false
-		tryLX := func() (string, string, error) {
-			if !haveStore {
-				loaded, loadErr := loadSources(ctx, client)
-				if loadErr != nil {
-					return "", "", loadErr
-				}
-				lxStore, haveStore = loaded, true
-			}
-			return resolveWithLX(ctx, client, lxStore, asked.Song, call.Settings)
-		}
-		lxTried := false
-		var lxErr error
-		if asked.LXFirst {
-			address, name, err := tryLX()
-			if err == nil {
-				return encode(answer{URL: address, Quality: "音源", LX: name})
-			}
-			lxErr, lxTried = err, true
-		}
-		stream, rescued, streamErr := resolveBuiltin(ctx, source, fallback, asked.Song)
-		if streamErr == nil {
-			return encode(answer{URL: stream.URL, Quality: stream.Quality, Song: rescued})
-		}
-		if !lxTried {
-			address, name, err := tryLX()
-			if err == nil {
-				return encode(answer{URL: address, Quality: "音源", LX: name})
-			}
-			lxErr = err
-		}
-		// The LX failure is the one the user can act on when a script was
-		// configured; with no script at all, the platform's own error is.
-		if lxErr != nil && !isNoSources(lxErr) {
-			return "", lxErr
-		}
-		return "", streamErr
-	case "source.list":
-		store, err := loadSources(ctx, client)
+		stream, rescued, err := resolveBuiltin(ctx, source, fallback, asked.Song)
 		if err != nil {
 			return "", err
 		}
-		return encode(answer{LXSources: store.Infos()})
-	case "source.save":
-		if asked.SourceEdit == nil {
-			return "", errors.New("没有要保存的音源")
-		}
-		store, err := loadSources(ctx, client)
-		if err != nil {
-			return "", err
-		}
-		saved, err := store.Add(asked.SourceEdit.ID, asked.SourceEdit.Script)
-		if err != nil {
-			return "", err
-		}
-		if asked.SourceEdit.Enabled != nil {
-			store.SetEnabled(saved.ID, *asked.SourceEdit.Enabled)
-		}
-		if err := saveSources(ctx, client, store); err != nil {
-			return "", err
-		}
-		return encode(answer{LXSources: store.Infos()})
-	case "source.remove":
-		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" {
-			return "", errors.New("没有指定要删除的音源")
-		}
-		store, err := loadSources(ctx, client)
-		if err != nil {
-			return "", err
-		}
-		if !store.Remove(asked.SourceEdit.ID) {
-			return "", errors.New("这个音源已经不在列表里")
-		}
-		if err := saveSources(ctx, client, store); err != nil {
-			return "", err
-		}
-		return encode(answer{LXSources: store.Infos()})
-	case "source.check":
-		store, err := loadSources(ctx, client)
-		if err != nil {
-			return "", err
-		}
-		return encode(answer{Health: checkSources(ctx, store, call.Settings),
-			CheckedAt: time.Now().UnixMilli()})
-	case "source.script":
-		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" {
-			return "", errors.New("没有指定要编辑的音源")
-		}
-		store, err := loadSources(ctx, client)
-		if err != nil {
-			return "", err
-		}
-		source, ok := store.Find(asked.SourceEdit.ID)
-		if !ok {
-			return "", errors.New("这个音源已经不在列表里")
-		}
-		return encode(answer{Script: source.Script})
-	case "source.toggle":
-		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" || asked.SourceEdit.Enabled == nil {
-			return "", errors.New("没有指定要切换的音源")
-		}
-		store, err := loadSources(ctx, client)
-		if err != nil {
-			return "", err
-		}
-		if !store.SetEnabled(asked.SourceEdit.ID, *asked.SourceEdit.Enabled) {
-			return "", errors.New("这个音源已经不在列表里")
-		}
-		if err := saveSources(ctx, client, store); err != nil {
-			return "", err
-		}
-		return encode(answer{LXSources: store.Infos()})
+		return encode(answer{URL: stream.URL, Quality: stream.Quality, Song: rescued})
 	case "lyric":
+		if id, ok := pluginSource(asked.Source); ok {
+			if err := validSong(asked.Song); err != nil {
+				return "", err
+			}
+			store, err := loadPlugins(ctx, client)
+			if err != nil {
+				return "", err
+			}
+			lyric, err := pluginLyric(ctx, client, store, id, asked.Song)
+			if err != nil {
+				return "", err
+			}
+			return encode(answer{Lyric: lyric})
+		}
 		source, ok := sources[asked.Source]
 		if !ok {
 			return "", errors.New("未知的音乐平台")
@@ -427,10 +345,6 @@ func resolveBuiltin(
 	return alt, &matched, nil
 }
 
-func isNoSources(err error) bool {
-	return err != nil && err.Error() == "还没有启用音源脚本"
-}
-
 func validSong(song music.Song) error {
 	if strings.TrimSpace(song.ID) == "" || len(song.ID) > maxTextBytes {
 		return errors.New("这首歌的编号无效")
@@ -469,7 +383,6 @@ func normalizeState(stored state) state {
 		Source:  stored.Source,
 		Repeat:  stored.Repeat,
 		Shuffle: stored.Shuffle,
-		LXFirst: stored.LXFirst,
 	}
 	if current.Volume < 0 || current.Volume > 1 {
 		current.Volume = 0.8
@@ -479,6 +392,9 @@ func normalizeState(stored state) state {
 		if current.Source == name {
 			known = true
 		}
+	}
+	if id, ok := pluginSource(current.Source); ok && pluginIDPattern.MatchString(id) {
+		known = true
 	}
 	if !known {
 		current.Source = "netease"
@@ -536,7 +452,7 @@ func bounded(songs []music.Song, limit int) []music.Song {
 	return kept
 }
 
-func encode(value answer) (string, error) {
+func encode(value any) (string, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return "", errors.New("无法编码结果")
