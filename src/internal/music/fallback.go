@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -34,6 +35,41 @@ func NewFallback(fetch Fetcher) *Fallback {
 	return &Fallback{fetch: fetch}
 }
 
+// retryDelay is the pause between two attempts at the aggregator. Its public
+// deployment answers 503 under load, and one miss must not end a rescue.
+const retryDelay = 600 * time.Millisecond
+
+// fetchRetry asks the aggregator again once when the first attempt failed in a
+// way another attempt can fix: a 5xx, a dropped connection, a truncated body.
+// A refused request (4xx) and a context that is already done are reported at
+// once, so a retry never doubles the cost of a real answer.
+func fetchRetry(ctx context.Context, fetch Fetcher, address string, target any) error {
+	err := fetchJSON(ctx, fetch, "GET", address, nil, target)
+	if !transient(err) {
+		return err
+	}
+	select {
+	case <-ctx.Done():
+		return err
+	case <-time.After(retryDelay):
+	}
+	return fetchJSON(ctx, fetch, "GET", address, nil, target)
+}
+
+// transient reports whether a second attempt could answer where the first did
+// not. Any non-status error is a transport or decoding failure, both of which
+// can pass on the next try; a 4xx is the platform's decision and stands.
+func transient(err error) bool {
+	if err == nil {
+		return false
+	}
+	var refused statusError
+	if errors.As(err, &refused) {
+		return refused.Code >= 500
+	}
+	return !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
+}
+
 type fallbackRow struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
@@ -56,8 +92,8 @@ func (f *Fallback) Search(ctx context.Context, keyword string, limit int) ([]Son
 	query.Set("count", strconv.Itoa(positive(limit)))
 	query.Set("pages", "1")
 	var rows []fallbackRow
-	if err := fetchJSON(ctx, f.fetch, "GET",
-		searchAddress(fallbackAddress, query), nil, &rows); err != nil {
+	if err := fetchRetry(ctx, f.fetch,
+		searchAddress(fallbackAddress, query), &rows); err != nil {
 		return nil, err
 	}
 	songs := make([]Song, 0, len(rows))
@@ -105,8 +141,8 @@ func (f *Fallback) Stream(ctx context.Context, song Song) (Stream, error) {
 	query.Set("id", firstNonEmpty(song.StreamID, song.ID))
 	query.Set("br", "320")
 	var answer fallbackStream
-	if err := fetchJSON(ctx, f.fetch, "GET",
-		searchAddress(fallbackAddress, query), nil, &answer); err != nil {
+	if err := fetchRetry(ctx, f.fetch,
+		searchAddress(fallbackAddress, query), &answer); err != nil {
 		return Stream{}, err
 	}
 	if !playable(answer.URL) {
@@ -218,8 +254,8 @@ func (f *Fallback) Lyric(ctx context.Context, song Song) (string, error) {
 	query.Set("source", "netease")
 	query.Set("id", firstNonEmpty(song.LyricID, song.ID))
 	var answer fallbackLyric
-	if err := fetchJSON(ctx, f.fetch, "GET",
-		searchAddress(fallbackAddress, query), nil, &answer); err != nil {
+	if err := fetchRetry(ctx, f.fetch,
+		searchAddress(fallbackAddress, query), &answer); err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(answer.Lyric), nil

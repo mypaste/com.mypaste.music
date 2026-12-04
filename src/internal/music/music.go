@@ -84,13 +84,23 @@ func New(fetch Fetcher) (map[string]Source, error) {
 // fetchJSON performs one request and decodes a JSON answer. Non-2xx answers
 // are reported with their status, never with their body: a platform error
 // page can be long and says nothing the reader can act on.
+// statusError is a non-2xx answer. It keeps the status so a caller can tell a
+// transient server failure (5xx) from a request the platform refused (4xx).
+type statusError struct {
+	Code int
+}
+
+func (e statusError) Error() string {
+	return fmt.Sprintf("平台返回了 %d", e.Code)
+}
+
 func fetchJSON(ctx context.Context, fetch Fetcher, method, address string, body []byte, target any) error {
 	status, data, err := fetch(ctx, method, address, body)
 	if err != nil {
 		return err
 	}
 	if status < 200 || status > 299 {
-		return fmt.Errorf("平台返回了 %d", status)
+		return statusError{Code: status}
 	}
 	if err := json.Unmarshal(data, target); err != nil {
 		return errors.New("平台的回答无法解析")

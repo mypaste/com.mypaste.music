@@ -3538,8 +3538,8 @@
     var playing = song;
     var kept = { src: audio.src, time: audio.currentTime, paused: audio.paused };
     showToast("正在解析播放地址…");
-    return invoke({ action: "stream", source: song.source, song: song }).then(function (answer) {
-      if (ticket !== switchTicket) return;
+
+    function play(answer, rescued) {
       if (!answer || !answer.url) throw new Error("没有拿到播放地址");
       var queue = target ? target.queue.slice() : state.queue.slice();
       var index = target ? target.index : state.index;
@@ -3563,7 +3563,11 @@
         state.quality = answer.quality || "";
         state.lyric = [];
         state.lyricIndex = -1;
-        if (playing !== song) {
+        if (rescued) {
+          adopt(state.results, song, playing);
+          adopt(state.chartSongs, song, playing);
+          showToast("原来源播不了这首歌，已改用 GD 音乐台播放");
+        } else if (playing !== song) {
           adopt(state.results, song, playing);
           adopt(state.chartSongs, song, playing);
           showToast("原来源没有给出地址，已改用 GD 音乐台播放");
@@ -3575,9 +3579,30 @@
         if (target && target.openPlayer && !state.theater) openTheater();
         loadLyric(playing);
       }, function (error) {
-        if (ticket === switchTicket) putBack(kept);
-        throw error;
+        if (ticket !== switchTicket) throw error;
+        // The lookup answered but the media element refused the address: a
+        // source endpoint that is gone, an error page, a container the
+        // webview cannot decode. A plugin is asked to hand this row to the
+        // aggregator once before it is called unplayable.
+        var dead = error && (error.name === "NotSupportedError" ||
+          (audio.error && audio.error.code === 4));
+        if (rescued || !dead || !isPluginSource(song.source)) {
+          putBack(kept);
+          throw error;
+        }
+        return invoke({ action: "rescue", song: song }).then(function (alt) {
+          if (ticket !== switchTicket) throw error;
+          return play(alt, true);
+        }, function (ignored) {
+          putBack(kept);
+          throw error;
+        });
       });
+    }
+
+    return invoke({ action: "stream", source: song.source, song: song }).then(function (answer) {
+      if (ticket !== switchTicket) return;
+      return play(answer, false);
     }).catch(function (error) {
       if (ticket !== switchTicket) return;
       showToast("没能播放这首歌：" + (error.message || "请稍后再试"), "error");

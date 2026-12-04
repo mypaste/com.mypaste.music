@@ -321,6 +321,43 @@ func TestFallbackRefusesAnEmptyAddress(t *testing.T) {
 	}
 }
 
+func TestFallbackRetriesServerFailureOnce(t *testing.T) {
+	calls := 0
+	source := NewFallback(stub{
+		"types=search": func(_, _ string, _ []byte) (int, []byte, error) {
+			calls++
+			if calls == 1 {
+				return 503, []byte("<html>Service Temporarily Unavailable</html>"), nil
+			}
+			return 200, []byte(`[{"id":"422104138","name":"后来的我们","artist":["五月天"],
+				"album":"自传","url_id":"422104138","lyric_id":"422104138","source":"netease"}]`), nil
+		},
+	}.fetch)
+	songs, err := source.Search(context.Background(), "五月天", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || len(songs) != 1 || songs[0].ID != "422104138" {
+		t.Fatalf("calls = %d, songs = %#v", calls, songs)
+	}
+}
+
+func TestFallbackDoesNotRetryARefusedRequest(t *testing.T) {
+	calls := 0
+	source := NewFallback(stub{
+		"types=search": func(_, _ string, _ []byte) (int, []byte, error) {
+			calls++
+			return 400, []byte(`{"detail":"Value of source is not supported."}`), nil
+		},
+	}.fetch)
+	if _, err := source.Search(context.Background(), "五月天", 3); err == nil {
+		t.Fatal("a refused request was accepted")
+	}
+	if calls != 1 {
+		t.Fatalf("calls = %d", calls)
+	}
+}
+
 func TestRescuePicksTheRowWithTheSameArtistAndResolvesIt(t *testing.T) {
 	asked := ""
 	source := NewFallback(stub{

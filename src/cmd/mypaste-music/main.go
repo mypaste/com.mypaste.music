@@ -22,7 +22,7 @@ import (
 )
 
 // Version is the extension version written into archive manifests.
-const Version = "1.9.3"
+const Version = "1.9.4"
 
 const commandRequest = "music.request"
 
@@ -284,6 +284,19 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 			return "", err
 		}
 		return encode(answer{URL: stream.URL, Quality: stream.Quality, Song: rescued})
+	case "rescue":
+		// An address a source answered with can still be dead: a proxy host
+		// that returns an error page, a container the media element refuses.
+		// The page asks for this once after the element fails, and gets the
+		// same aggregator rescue the platform paths use.
+		if err := validSong(asked.Song); err != nil {
+			return "", err
+		}
+		matched, alt, err := fallback.Rescue(ctx, asked.Song)
+		if err != nil {
+			return "", err
+		}
+		return encode(answer{URL: alt.URL, Quality: alt.Quality, Song: &matched})
 	case "lyric":
 		if id, ok := pluginSource(asked.Source); ok {
 			if err := validSong(asked.Song); err != nil {
