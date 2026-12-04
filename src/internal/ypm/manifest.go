@@ -39,7 +39,7 @@ const (
 
 var (
 	idPattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
-	settingKeyRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+	settingKeyRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$`)
 	hostnameRe      = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
 	modulePathRe    = regexp.MustCompile(`^[A-Za-z0-9._\-/]+\.(?:js|mjs)$`)
 	settingRefRe    = regexp.MustCompile(`^\{setting:([^}]*)\}$`)

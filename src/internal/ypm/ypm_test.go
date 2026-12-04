@@ -41,6 +41,27 @@ func TestManifestResolvesDeclaredAndTypedHosts(t *testing.T) {
 	}
 }
 
+// The official Last.fm plugin names its fields apiKey and sharedSecret; a
+// keys-only-lowercase rule refused it and the 洛雪 plugin's sourceUrl with
+// it.
+func TestManifestAcceptsCamelCaseSettingKeys(t *testing.T) {
+	manifest, err := ParseManifest([]byte(`{
+		"id": "fm.lastfm", "name": "Last.fm",
+		"permissions": {"network": ["{setting:apiKey}"]},
+		"settings": [{"key": "apiKey", "label": "API key"}, {"key": "sharedSecret", "label": "Shared secret", "type": "password"}]
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Settings[0].Key != "apiKey" || manifest.Settings[1].Key != "sharedSecret" {
+		t.Fatalf("settings = %+v", manifest.Settings)
+	}
+	hosts, missing, err := manifest.Hosts(map[string]string{"apiKey": "https://ws.audioscrobbler.com"})
+	if err != nil || len(missing) != 0 || hosts[0] != "https://ws.audioscrobbler.com" {
+		t.Fatalf("hosts = %v, missing = %v, err = %v", hosts, missing, err)
+	}
+}
+
 func TestManifestRefusesUnboundedNetwork(t *testing.T) {
 	_, err := ParseManifest([]byte(`{"id":"a.b","name":"x","permissions":{"network":["*"]}}`))
 	if err == nil || !strings.Contains(err.Error(), "任意主机") {
