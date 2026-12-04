@@ -188,6 +188,16 @@ func (s *Store) SetEnabled(id string, enabled bool) bool {
 	return false
 }
 
+// Find returns one stored source by id.
+func (s Store) Find(id string) (Source, bool) {
+	for _, source := range s.Sources {
+		if source.ID == id {
+			return source, true
+		}
+	}
+	return Source{}, false
+}
+
 // Enabled returns the enabled sources in stored order, oldest first.
 func (s Store) Enabled() []Source {
 	kept := make([]Source, 0, len(s.Sources))

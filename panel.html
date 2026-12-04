@@ -107,7 +107,24 @@
     color: var(--ink-soft);
   }
   .rail-button:hover { background: var(--control-fill); color: var(--ink); }
-  .rail-button[aria-current="page"] { background: var(--control-fill); color: var(--ink); }
+  /* The selected destination is one thing to read: an accent tint on the
+     button and a pill in the rail's own gutter. */
+  .rail-button[aria-current="page"] {
+    position: relative;
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    color: var(--accent);
+  }
+  .rail-button[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -11px;
+    width: 3px;
+    height: 18px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    transform: translateY(-50%);
+  }
   .rail-button .icon { width: 18px; height: 18px; }
   .rail-foot { margin-top: auto; }
 
@@ -1044,6 +1061,164 @@
   }
   .source-warn { margin-top: 7px; color: var(--danger); font-size: 10.5px; line-height: 1.55; }
   .source-actions { display: flex; align-items: center; gap: 6px; }
+  .source-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .source-summary p { margin: 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.55; }
+  .source-summary b { color: var(--ink); font-weight: 600; }
+  .source-stamp { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .source-stamp span { color: var(--ink-soft); font-size: 10.5px; white-space: nowrap; }
+  .source-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .source-row-head .source-name { flex: 1 1 auto; align-items: center; }
+  .source-order {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--ink-soft);
+    font-size: 9.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .source-row[data-enabled="false"] .source-order { opacity: 0.58; }
+  .source-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding: 1px 8px 1px 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--ink-soft);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .source-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink-soft);
+    opacity: 0.5;
+  }
+  .source-status[data-state="ok"] { color: var(--success); }
+  .source-status[data-state="ok"]::before { background: var(--success); opacity: 1; }
+  .source-status[data-state="warn"] { color: var(--accent); }
+  .source-status[data-state="warn"]::before { background: var(--accent); opacity: 1; }
+  .source-status[data-state="fail"] { color: var(--danger); }
+  .source-status[data-state="fail"]::before { background: var(--danger); opacity: 1; }
+  .source-health { margin-top: 6px; color: var(--ink-soft); font-size: 10.5px; line-height: 1.55; }
+  .source-health[data-state="warn"] { color: var(--accent); }
+  .source-health[data-state="fail"] { color: var(--danger); }
+  .source-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px 0 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface-solid);
+    color: var(--ink-soft);
+    font: 600 10.5px/1 var(--font-body);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .source-switch:hover { color: var(--ink); }
+  .source-switch .track {
+    position: relative;
+    width: 24px;
+    height: 14px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+    transition: background 140ms ease;
+  }
+  .source-switch .track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--surface-raised);
+    transition: transform 140ms ease;
+  }
+  .source-switch[aria-checked="true"] .track::after { background: var(--accent-ink); }
+  .source-switch[aria-checked="true"] {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    color: var(--accent);
+  }
+  .source-switch[aria-checked="true"] .track { background: var(--accent); }
+  .source-switch[aria-checked="true"] .track::after { transform: translateX(10px); }
+  .source-mode { color: var(--accent); font-size: 10.5px; font-weight: 600; }
+  .source-mode b { font-weight: 650; }
+  .source-add[data-mode="edit"] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .source-add[data-mode="edit"] .source-script { min-height: 200px; }
+  .source-mode[hidden],
+  .source-file[hidden],
+  .pill[hidden] { display: none; }
+
+  /* ---- playback details: the quiet inspector --------------------------- */
+  .pb-info { flex: 0 0 auto; color: var(--ink-soft); opacity: 0.55; }
+  .pb-info:hover:not(:disabled) { opacity: 1; }
+  .pb-info:disabled { opacity: 0.3; }
+  .pb-info .icon { width: 14px; height: 14px; }
+  .details-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: color-mix(in srgb, #000 38%, transparent);
+  }
+  .details-mask[hidden] { display: none; }
+  .details {
+    display: flex;
+    flex-direction: column;
+    width: min(580px, 100%);
+    max-height: calc(100% - 24px);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    color: var(--ink);
+  }
+  .details-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .details-head h3 { margin: 3px 0 0; font-size: 16px; font-weight: 650; }
+  .details-body { overflow: auto; padding: 2px 18px 10px; }
+  .details-row {
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr);
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .details-row:last-child { border-bottom: 0; }
+  .details-row dt { color: var(--ink-soft); font-size: 10.5px; font-weight: 600; }
+  .details-row dd { margin: 0; min-width: 0; font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
+  .details-row dd.mono { color: var(--ink-soft); font: 500 10.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+  .details-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 18px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .details-foot span { color: var(--ink-soft); font-size: 10.5px; }
   .source-empty {
     padding: 22px 18px;
     border: 1px dashed var(--line);
@@ -1458,20 +1633,29 @@
             </div>
             <button class="pill" type="button" id="source-lxfirst" aria-pressed="false">优先用音源脚本</button>
           </div>
-          <div class="source-add">
-            <label for="source-script">粘贴脚本
+          <div class="source-add" id="source-add">
+            <div class="source-mode" id="source-mode" hidden>正在编辑 <b id="source-mode-name"></b>：保存后会替换这个音源的原脚本。</div>
+            <label for="source-script"><span id="source-add-label">粘贴脚本</span>
               <textarea class="source-script" id="source-script" spellcheck="false" placeholder="把 .js 音源脚本粘贴到这里"></textarea>
             </label>
             <div class="source-add-actions">
-              <label class="pill source-file">从文件选择
+              <label class="pill source-file" id="source-file-label">从文件选择
                 <input type="file" id="source-file" accept=".js,text/javascript,application/javascript">
               </label>
               <button class="pill accent" type="button" id="source-import">导入脚本</button>
+              <button class="pill quiet" type="button" id="source-cancel" hidden>取消编辑</button>
             </div>
           </div>
           <div class="source-hosts">
             <div class="eyebrow">已授权的网络目的地</div>
             <p>插件自带 music.163.com、c.y.qq.com、u.y.qq.com、酷我与备用接口的主机。脚本自己的接口需要你单独授权：脚本提示「不在已授权的主机」时，在 <b>设置 › 扩展 › 音乐播放器 › 音源接口</b> 里填入它要访问的协议加主机（例如 https://api.example.com，最多 4 个），再回来重试。</p>
+          </div>
+          <div class="source-summary">
+            <p id="source-summary">还没有音源脚本。可同时启用多个，取址时按下面的顺序依次尝试。</p>
+            <div class="source-stamp">
+              <span id="source-stamp"></span>
+              <button class="pill quiet" type="button" id="source-check">重新检查</button>
+            </div>
           </div>
           <div class="source-list" id="source-list"></div>
         </div>
@@ -1513,8 +1697,29 @@
       <button class="control" type="button" id="queue-button" aria-label="队列" title="队列">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.4h10M3 8h7M3 11.6h10"/></svg>
       </button>
+      <button class="control pb-info" type="button" id="details-open" aria-label="播放详情" title="播放详情">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.1v3.7"/><circle cx="8" cy="5.2" r="0.7"/></svg>
+      </button>
     </div>
   </footer>
+  <div class="details-mask" id="details-mask" hidden>
+    <div class="details" role="dialog" aria-modal="true" aria-labelledby="details-title">
+      <div class="details-head">
+        <div>
+          <div class="eyebrow">播放详情</div>
+          <h3 id="details-title">没有在播放的歌</h3>
+        </div>
+        <button class="control" type="button" id="details-close" aria-label="关闭" title="关闭">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <dl class="details-body" id="details-body"></dl>
+      <div class="details-foot">
+        <span>地址只在本页显示，不写入日志</span>
+        <button class="pill accent" type="button" id="details-copy">复制全部</button>
+      </div>
+    </div>
+  </div>
 </div>
 <section class="theater" id="theater" aria-label="播放界面">
   <img class="theater-bg" id="theater-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer">
@@ -1573,6 +1778,9 @@
       </button>
     </div>
     <div class="theater-side">
+      <button class="control pb-info" type="button" id="theater-info" aria-label="播放详情" title="播放详情">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.1v3.7"/><circle cx="8" cy="5.2" r="0.7"/></svg>
+      </button>
       <button class="control" type="button" id="theater-favorite" aria-label="收藏" title="收藏" aria-pressed="false">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.2S2.8 10.3 2.8 6.7a2.6 2.6 0 0 1 5.2-.5 2.6 2.6 0 0 1 5.2.5c0 3.6-5.2 6.5-5.2 6.5Z"/></svg>
       </button>
@@ -1647,6 +1855,20 @@
   var sourceScript = document.getElementById("source-script");
   var sourceFile = document.getElementById("source-file");
   var sourceImport = document.getElementById("source-import");
+  var sourceAdd = document.getElementById("source-add");
+  var sourceAddLabel = document.getElementById("source-add-label");
+  var sourceMode = document.getElementById("source-mode");
+  var sourceModeName = document.getElementById("source-mode-name");
+  var sourceCancel = document.getElementById("source-cancel");
+  var sourceFileLabel = document.getElementById("source-file-label");
+  var sourceSummary = document.getElementById("source-summary");
+  var sourceStamp = document.getElementById("source-stamp");
+  var sourceCheck = document.getElementById("source-check");
+  var detailsMask = document.getElementById("details-mask");
+  var detailsTitle = document.getElementById("details-title");
+  var detailsBody = document.getElementById("details-body");
+  var detailsOpen = document.getElementById("details-open");
+  var detailsCopy = document.getElementById("details-copy");
   var sourceLXFirst = document.getElementById("source-lxfirst");
   var theater = document.getElementById("theater");
   // The library keeps running behind the playing screen, but nothing in it
@@ -1775,6 +1997,10 @@
     lxSources: [],
     lxLoaded: false,
     lxLoading: false,
+    lxHealth: {},
+    lxCheckedAt: 0,
+    lxChecking: false,
+    lxEditing: "",
     theater: true,
     theaterTab: "now"
   };
@@ -2219,6 +2445,9 @@
     var railNow = document.getElementById("rail-now");
     railNow.disabled = !state.current;
     railNow.style.opacity = state.current ? "1" : "0.45";
+    if (state.view === "now") railNow.setAttribute("aria-current", "page");
+    else railNow.removeAttribute("aria-current");
+    detailsOpen.disabled = !state.current;
   }
 
   function syncChrome() {
@@ -2740,6 +2969,27 @@
     showToast(on ? "取址时先试音源脚本" : "取址时先走平台接口");
   }
 
+  function healthRow(id) { return state.lxHealth[id] || null; }
+
+  function healthLabel(row) {
+    if (!row) return ["", "未检查"];
+    if (row.state === "ok") return ["ok", "可用"];
+    if (row.state === "warn") return ["warn", "异常"];
+    return ["fail", "失效"];
+  }
+
+  var LX_PLATFORMS = {
+    wy: "网易云", tx: "QQ 音乐", kw: "酷我", kg: "酷狗", mg: "咪咕", local: "本地"
+  };
+
+  function stampTime(ms) {
+    var date = new Date(ms);
+    if (!isFinite(date.getTime())) return "";
+    var hour = date.getHours();
+    var minute = date.getMinutes();
+    return (hour < 10 ? "0" : "") + hour + ":" + (minute < 10 ? "0" : "") + minute;
+  }
+
   function loadSources() {
     state.lxLoading = true;
     renderSources();
@@ -2749,6 +2999,7 @@
       state.lxLoading = false;
       renderSources();
       syncChrome();
+      return checkSources();
     }).catch(function (error) {
       state.lxLoading = false;
       renderSources();
@@ -2756,7 +3007,65 @@
     });
   }
 
+  // checkSources asks the runtime to load every stored script in its sandbox.
+  // It dials nothing and spends no host call, so it is safe to run on every
+  // visit; the answer dates the status line.
+  function checkSources() {
+    if (!state.lxSources.length) {
+      state.lxHealth = {};
+      state.lxCheckedAt = 0;
+      renderSources();
+      return Promise.resolve();
+    }
+    state.lxChecking = true;
+    renderSources();
+    return invoke({ action: "source.check" }).then(function (answer) {
+      state.lxChecking = false;
+      state.lxHealth = {};
+      ((answer && answer.health) || []).forEach(function (row) { state.lxHealth[row.id] = row; });
+      state.lxCheckedAt = (answer && answer.checkedAt) || Date.now();
+      renderSources();
+    }).catch(function (error) {
+      state.lxChecking = false;
+      renderSources();
+      showToast(error.message || "检查音源失败", "error");
+    });
+  }
+
+  function renderSourceSummary() {
+    var total = state.lxSources.length;
+    var enabled = state.lxSources.filter(function (row) { return row.enabled; }).length;
+    if (!total) {
+      sourceSummary.textContent = "还没有音源脚本。可同时启用多个，取址时按列表顺序依次尝试。";
+    } else {
+      var counts = { ok: 0, warn: 0, fail: 0 };
+      Object.keys(state.lxHealth).forEach(function (id) {
+        var word = state.lxHealth[id].state;
+        if (counts[word] !== undefined) counts[word]++;
+      });
+      var text = "共 " + total + " 个 · 已启用 <b>" + enabled +
+        "</b> 个 · 可同时启用多个，按列表顺序依次尝试";
+      var states = [];
+      if (counts.ok) states.push(counts.ok + " 可用");
+      if (counts.warn) states.push(counts.warn + " 异常");
+      if (counts.fail) states.push(counts.fail + " 失效");
+      if (state.lxCheckedAt && states.length) text += " · " + states.join(" · ");
+      sourceSummary.innerHTML = text;
+    }
+    if (state.lxChecking) {
+      sourceStamp.textContent = "正在检查…";
+      sourceCheck.disabled = true;
+    } else if (state.lxCheckedAt) {
+      sourceStamp.textContent = "状态更新于 " + stampTime(state.lxCheckedAt);
+      sourceCheck.disabled = !total;
+    } else {
+      sourceStamp.textContent = "";
+      sourceCheck.disabled = !total;
+    }
+  }
+
   function renderSources() {
+    renderSourceSummary();
     if (!state.lxSources.length) {
       paint(sourceList, '<div class="source-empty">' +
         (state.lxLoading ? "正在读取音源…" :
@@ -2764,7 +3073,7 @@
       return;
     }
     var html = "";
-    state.lxSources.forEach(function (source) {
+    state.lxSources.forEach(function (source, index) {
       var origins = (source.origins || []).map(function (origin) {
         return '<span class="source-origin">' + escapeText(origin) + "</span>";
       }).join("");
@@ -2772,38 +3081,98 @@
         return '<div class="source-warn">' + escapeText(warning) + "</div>";
       }).join("");
       var meta = [source.author, source.description].filter(Boolean).join(" · ") || "未署名";
+      var row = healthRow(source.id);
+      var status = healthLabel(row);
+      var note = "";
+      if (row && row.detail) note = row.detail;
+      else if (row && (row.platforms || []).length) {
+        note = "支持 " + row.platforms.map(function (word) {
+          return LX_PLATFORMS[word] || word;
+        }).join("、");
+      }
+      var noteHTML = note ? '<div class="source-health" data-state="' + status[0] +
+        '">' + escapeText(note) + "</div>" : "";
       html += '<div class="source-row" data-enabled="' + (source.enabled ? "true" : "false") + '">' +
-        '<div><div class="source-name"><span>' + escapeText(source.name) + "</span>" +
+        '<div><div class="source-row-head">' +
+        '<div class="source-name"><span class="source-order">' + (index + 1) + "</span>" +
+        "<span>" + escapeText(source.name) + "</span>" +
         (source.version ? '<span class="source-version">v' + escapeText(source.version) + "</span>" : "") +
+        "</div>" +
+        '<span class="source-status" data-state="' + status[0] + '">' + status[1] + "</span>" +
         "</div>" +
         '<div class="source-meta">' + escapeText(meta) + "</div>" +
         (origins ? '<div class="source-origins">' + origins + "</div>" : "") +
-        warnings + "</div>" +
+        noteHTML + warnings + "</div>" +
         '<div class="source-actions">' +
-        '<button class="pill" type="button" data-source-toggle="' + escapeText(source.id) +
-        '" aria-pressed="' + (source.enabled ? "true" : "false") + '">' +
+        '<button class="source-switch" type="button" role="switch" data-source-toggle="' +
+        escapeText(source.id) + '" aria-checked="' + (source.enabled ? "true" : "false") + '">' +
+        '<span class="track" aria-hidden="true"></span>' +
         (source.enabled ? "已启用" : "已停用") + "</button>" +
+        '<button class="pill quiet" type="button" data-source-edit="' + escapeText(source.id) + '">编辑</button>' +
         '<button class="pill quiet" type="button" data-source-remove="' + escapeText(source.id) + '">删除</button>' +
         "</div></div>";
     });
     paint(sourceList, html);
   }
 
+  function setSourceFormMode(id) {
+    var editing = !!id;
+    var source = editing ? state.lxSources.filter(function (row) { return row.id === id; })[0] : null;
+    sourceAdd.dataset.mode = editing ? "edit" : "add";
+    sourceMode.hidden = !editing;
+    sourceModeName.textContent = (source && source.name) || "";
+    sourceAddLabel.textContent = editing ? "编辑脚本" : "粘贴脚本";
+    sourceImport.textContent = editing ? "保存修改" : "导入脚本";
+    sourceCancel.hidden = !editing;
+    sourceFileLabel.hidden = editing;
+  }
+
+  function resetSourceForm() {
+    state.lxEditing = "";
+    sourceScript.value = "";
+    sourceFile.value = "";
+    setSourceFormMode("");
+  }
+
+  function beginEditSource(id) {
+    var source = state.lxSources.filter(function (row) { return row.id === id; })[0];
+    if (!source) return;
+    sourceImport.disabled = true;
+    invoke({ action: "source.script", sourceEdit: { id: id } }).then(function (answer) {
+      sourceImport.disabled = false;
+      state.lxEditing = id;
+      sourceScript.value = (answer && answer.script) || "";
+      setSourceFormMode(id);
+      sourceAdd.scrollIntoView({ block: "nearest" });
+      sourceScript.focus();
+    }).catch(function (error) {
+      sourceImport.disabled = false;
+      showToast(error.message || "读取脚本失败", "error");
+    });
+  }
+
+  function cancelEditSource() {
+    resetSourceForm();
+    showToast("已取消编辑");
+  }
+
   function saveSource(script) {
     if (!String(script || "").trim()) { showToast("先粘贴或选择一个音源脚本"); return; }
     sourceImport.disabled = true;
-    invoke({ action: "source.save", sourceEdit: { script: script } }).then(function (answer) {
+    var edit = state.lxEditing ? { id: state.lxEditing, script: script } : { script: script };
+    var editing = !!state.lxEditing;
+    invoke({ action: "source.save", sourceEdit: edit }).then(function (answer) {
       sourceImport.disabled = false;
       state.lxSources = (answer && answer.lxSources) || [];
       state.lxLoaded = true;
-      sourceScript.value = "";
-      sourceFile.value = "";
+      resetSourceForm();
       renderSources();
       syncChrome();
-      showToast("音源已导入");
+      showToast(editing ? "音源已更新" : "音源已导入");
+      return checkSources();
     }).catch(function (error) {
       sourceImport.disabled = false;
-      showToast(error.message || "导入失败", "error");
+      showToast(error.message || (editing ? "保存失败" : "导入失败"), "error");
     });
   }
 
@@ -2824,12 +3193,65 @@
   function removeSource(id) {
     invoke({ action: "source.remove", sourceEdit: { id: id } }).then(function (answer) {
       state.lxSources = (answer && answer.lxSources) || [];
+      delete state.lxHealth[id];
+      if (state.lxEditing === id) resetSourceForm();
       renderSources();
       syncChrome();
       showToast("音源已删除");
     }).catch(function (error) {
       showToast(error.message || "删除失败", "error");
     });
+  }
+
+  /* ---- playback details ------------------------------------------------ */
+
+  function copyText(text) {
+    if (!text) return;
+    parent.postMessage({ v: 1, type: "copy", requestId: ++sequence, text: text }, "*");
+    showToast("已复制");
+  }
+
+  function detailRows() {
+    var song = state.current;
+    if (!song) return [];
+    var rows = [
+      ["歌曲", song.title || ""],
+      ["歌手", song.artist || ""],
+      ["专辑", song.album || ""],
+      ["平台", sourceName(song.source)],
+      ["标识", song.streamId || song.id || "", true],
+      ["音质", state.quality || ""],
+      ["来源", state.viaLX ? "音源脚本 · " + state.viaLX : (song.via ? "备用接口" : "平台接口")],
+      ["时长", song.duration ? clock(song.duration) : ""],
+      ["播放地址", audio.currentSrc || audio.src || "", true],
+      ["封面", song.cover || "", true]
+    ];
+    return rows.filter(function (row) { return String(row[1] || "").trim(); });
+  }
+
+  function renderDetails() {
+    var rows = detailRows();
+    detailsTitle.textContent = state.current ? state.current.title : "没有在播放的歌";
+    detailsBody.innerHTML = rows.map(function (row) {
+      return '<div class="details-row"><dt>' + row[0] + "</dt><dd" +
+        (row[2] ? ' class="mono"' : "") + ">" + escapeText(row[1]) + "</dd></div>";
+    }).join("") || '<div class="details-row"><dt>状态</dt><dd>还没有在播放的歌</dd></div>';
+    detailsCopy.disabled = !rows.length;
+  }
+
+  function openDetails() {
+    renderDetails();
+    detailsMask.hidden = false;
+    document.getElementById("details-close").focus();
+  }
+
+  function closeDetails() {
+    detailsMask.hidden = true;
+  }
+
+  function copyDetails() {
+    var text = detailRows().map(function (row) { return row[0] + "：" + row[1]; }).join("\n");
+    copyText(text);
   }
 
   function renderActive() {
@@ -3199,6 +3621,10 @@
       toggleSource(node.dataset.sourceToggle);
       return;
     }
+    if ((node = event.target.closest("[data-source-edit]"))) {
+      beginEditSource(node.dataset.sourceEdit);
+      return;
+    }
     if ((node = event.target.closest("[data-source-remove]"))) {
       removeSource(node.dataset.sourceRemove);
       return;
@@ -3313,6 +3739,11 @@
   });
 
   document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !detailsMask.hidden) {
+      event.preventDefault();
+      closeDetails();
+      return;
+    }
     if (event.key === "Escape" && state.theater) {
       event.preventDefault();
       closeTheater();
@@ -3400,6 +3831,15 @@
   });
   sourceLXFirst.addEventListener("click", function () { setLXFirst(!state.lxFirst); });
   sourceImport.addEventListener("click", function () { saveSource(sourceScript.value); });
+  sourceCancel.addEventListener("click", cancelEditSource);
+  sourceCheck.addEventListener("click", function () { checkSources(); });
+  detailsOpen.addEventListener("click", openDetails);
+  document.getElementById("theater-info").addEventListener("click", openDetails);
+  document.getElementById("details-close").addEventListener("click", closeDetails);
+  detailsCopy.addEventListener("click", copyDetails);
+  detailsMask.addEventListener("click", function (event) {
+    if (event.target === detailsMask) closeDetails();
+  });
   sourceFile.addEventListener("change", function () {
     var file = sourceFile.files && sourceFile.files[0];
     if (!file) return;

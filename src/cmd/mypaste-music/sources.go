@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mypaste/com.mypaste.music/src/internal/host"
 	"github.com/mypaste/com.mypaste.music/src/internal/lx"
@@ -34,6 +35,77 @@ var declaredHosts = []string{
 
 // configuredHostKeys are the four settings the user fills with an origin.
 var configuredHostKeys = []string{"sourcehost1", "sourcehost2", "sourcehost3", "sourcehost4"}
+
+// sourceHealth is one row of the status list the page draws under 音源脚本.
+type sourceHealth struct {
+	ID        string   `json:"id"`
+	State     string   `json:"state"` // ok | warn | fail
+	Detail    string   `json:"detail,omitempty"`
+	Platforms []string `json:"platforms,omitempty"`
+	Missing   []string `json:"missing,omitempty"`
+}
+
+const (
+	maxHealthDetailRunes = 160
+	checkTimeout         = 8 * time.Second
+)
+
+// checkSources loads every stored script in the same sandbox the resolver
+// uses, spending no host call. ok means it compiles, declares at least one
+// platform, and every origin in its header is already authorized; warn names
+// the settings still to fill (or says the script only starts while online);
+// fail is a script that cannot load at all.
+func checkSources(ctx context.Context, store lx.Store, settings map[string]any) []sourceHealth {
+	allowed := allowedOrigins(settings)
+	engine := lx.Engine{Allowed: allowed}
+	health := make([]sourceHealth, 0, len(store.Sources))
+	for _, source := range store.Sources {
+		row := sourceHealth{ID: source.ID, State: "ok"}
+		var missing []string
+		for _, origin := range source.Origins {
+			if !containsOrigin(allowed, origin) {
+				missing = append(missing, origin)
+			}
+		}
+		checkCtx, cancel := context.WithTimeout(ctx, checkTimeout)
+		platforms, err := engine.Check(checkCtx, source.Script)
+		cancel()
+		switch {
+		case err != nil && strings.Contains(err.Error(), "音源检查不发起网络请求"):
+			row.State = "warn"
+			row.Detail = "载入时就要求联网，本次检查未能验证"
+		case err != nil:
+			row.State = "fail"
+			row.Detail = clipDetail(err.Error())
+		default:
+			row.Platforms = platforms
+			if len(missing) > 0 {
+				row.State = "warn"
+				row.Missing = missing
+				row.Detail = "缺少网络目的地：" + strings.Join(missing, "、")
+			}
+		}
+		health = append(health, row)
+	}
+	return health
+}
+
+func containsOrigin(list []string, want string) bool {
+	for _, value := range list {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
+func clipDetail(text string) string {
+	runes := []rune(strings.TrimSpace(text))
+	if len(runes) <= maxHealthDetailRunes {
+		return string(runes)
+	}
+	return string(runes[:maxHealthDetailRunes-1]) + "…"
+}
 
 func loadSources(ctx context.Context, client *host.Client) (lx.Store, error) {
 	data, err := client.StorageRead(ctx, sourcesKey)

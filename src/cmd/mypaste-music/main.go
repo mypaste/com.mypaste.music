@@ -23,7 +23,7 @@ import (
 )
 
 // Version is the extension version written into archive manifests.
-const Version = "1.7.4"
+const Version = "1.8.0"
 
 const commandRequest = "music.request"
 
@@ -108,7 +108,13 @@ type answer struct {
 	// LXSources is the source-manager list; scripts themselves never leave
 	// the package's private storage.
 	LXSources []lx.Info `json:"lxSources,omitempty"`
-	State     *state    `json:"state,omitempty"`
+	// Health answers source.check: one row per stored script, and the moment
+	// the check ran so the page can date the status line.
+	Health    []sourceHealth `json:"health,omitempty"`
+	CheckedAt int64          `json:"checkedAt,omitempty"`
+	// Script answers source.script for the one row being edited.
+	Script string `json:"script,omitempty"`
+	State  *state `json:"state,omitempty"`
 }
 
 type failure struct {
@@ -339,6 +345,26 @@ func run(ctx context.Context, client *host.Client, call invocation) (string, err
 			return "", err
 		}
 		return encode(answer{LXSources: store.Infos()})
+	case "source.check":
+		store, err := loadSources(ctx, client)
+		if err != nil {
+			return "", err
+		}
+		return encode(answer{Health: checkSources(ctx, store, call.Settings),
+			CheckedAt: time.Now().UnixMilli()})
+	case "source.script":
+		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" {
+			return "", errors.New("没有指定要编辑的音源")
+		}
+		store, err := loadSources(ctx, client)
+		if err != nil {
+			return "", err
+		}
+		source, ok := store.Find(asked.SourceEdit.ID)
+		if !ok {
+			return "", errors.New("这个音源已经不在列表里")
+		}
+		return encode(answer{Script: source.Script})
 	case "source.toggle":
 		if asked.SourceEdit == nil || asked.SourceEdit.ID == "" || asked.SourceEdit.Enabled == nil {
 			return "", errors.New("没有指定要切换的音源")

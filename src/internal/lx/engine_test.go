@@ -212,3 +212,21 @@ func TestInfosOmitScripts(t *testing.T) {
 		t.Fatalf("infos leaked script: %s", encoded)
 	}
 }
+
+func TestCheckLoadsScriptWithoutDialling(t *testing.T) {
+	engine := Engine{Allowed: []string{"https://api.example.com"}}
+	platforms, err := engine.Check(context.Background(), sampleScript)
+	if err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if len(platforms) != 1 || platforms[0] != "kw" {
+		t.Fatalf("platforms = %v", platforms)
+	}
+}
+
+func TestCheckRejectsScriptWithoutInited(t *testing.T) {
+	engine := Engine{}
+	if _, err := engine.Check(context.Background(), "const x = 1;"); err == nil {
+		t.Fatal("check accepted a script that never sends inited")
+	}
+}

@@ -68,26 +68,25 @@ const (
 	maxURLBytes  = 4096
 )
 
-// Resolve executes the script once and returns the playable address.
-func (e *Engine) Resolve(ctx context.Context, request Request) (string, []string, error) {
-	if e.Fetch == nil {
-		return "", nil, errors.New("音源引擎没有网络通道")
-	}
-	if strings.TrimSpace(request.Script) == "" {
-		return "", nil, errors.New("音源脚本为空")
-	}
-	if request.Quality == "" {
-		request.Quality = "320k"
-	}
+// fetchState records the first destination a script asked for that the user
+// has not authorized. The closure and the caller share it because the script
+// only dials after loadScript has returned.
+type fetchState struct {
+	missing *MissingHostError
+}
+
+// loadScript builds one sandbox, installs the host functions a source script
+// may call, and runs the prelude and the script. fetch is the only network
+// path; nil refuses every request, which is what the health check uses so it
+// can load a script without spending a host call.
+func loadScript(ctx context.Context, script string, fetch Fetcher, allowed []string) (*quickjs.Runtime, []string, *fetchState, error) {
 	runtime := quickjs.New(
 		quickjs.WithMemoryLimit(memoryLimit),
 		quickjs.WithStackSize(stackSize),
 		quickjs.WithMaxCallDepth(maxCallDepth),
 	)
-	defer runtime.Close()
-
 	fetches := 0
-	var missingHost error
+	state := &fetchState{}
 	runtime.Set("__lxFetch", func(method, target, body, headersJSON string) (string, error) {
 		if strings.TrimSpace(target) == "" || len(target) > maxURLBytes {
 			return "", errors.New("音源请求的地址无效")
@@ -99,19 +98,22 @@ func (e *Engine) Resolve(ctx context.Context, request Request) (string, []string
 		if !ok {
 			return "", errors.New("音源请求的地址无效")
 		}
-		if len(e.Allowed) > 0 && !contains(e.Allowed, origin) {
+		if len(allowed) > 0 && !contains(allowed, origin) {
 			failure := &MissingHostError{Origin: origin}
-			if missingHost == nil {
-				missingHost = failure
+			if state.missing == nil {
+				state.missing = failure
 			}
 			return "", failure
+		}
+		if fetch == nil {
+			return "", errors.New("音源检查不发起网络请求")
 		}
 		fetches++
 		headers := map[string]string{}
 		if headersJSON != "" && headersJSON != "{}" {
 			_ = json.Unmarshal([]byte(headersJSON), &headers)
 		}
-		status, contentType, data, err := e.Fetch(ctx, strings.ToUpper(strings.TrimSpace(method)), target, []byte(body), headers)
+		status, contentType, data, err := fetch(ctx, strings.ToUpper(strings.TrimSpace(method)), target, []byte(body), headers)
 		if err != nil {
 			return "", err
 		}
@@ -151,14 +153,52 @@ func (e *Engine) Resolve(ctx context.Context, request Request) (string, []string
 	})
 
 	if _, err := runtime.EvalContext(ctx, prelude); err != nil {
-		return "", nil, errors.New("音源环境初始化失败：" + evalMessage(err))
+		runtime.Close()
+		return nil, nil, nil, errors.New("音源环境初始化失败：" + evalMessage(err))
 	}
-	if _, err := runtime.EvalContext(ctx, request.Script); err != nil {
-		return "", nil, errors.New("音源脚本载入失败：" + evalMessage(err))
+	if _, err := runtime.EvalContext(ctx, script); err != nil {
+		runtime.Close()
+		return nil, nil, nil, errors.New("音源脚本载入失败：" + evalMessage(err))
 	}
 	sources, err := initedSources(runtime)
 	if err != nil {
-		return "", nil, err
+		runtime.Close()
+		return nil, nil, nil, err
+	}
+	return runtime, sources, state, nil
+}
+
+// Check loads the script in the same sandbox and reports the platforms it
+// declares. It spends no host call: a script that asks for the network while
+// loading is refused, so that shows up as a load failure.
+func (e *Engine) Check(ctx context.Context, script string) ([]string, error) {
+	if strings.TrimSpace(script) == "" {
+		return nil, errors.New("音源脚本为空")
+	}
+	runtime, sources, _, err := loadScript(ctx, script, nil, e.Allowed)
+	if runtime != nil {
+		runtime.Close()
+	}
+	return sources, err
+}
+
+// Resolve executes the script once and returns the playable address.
+func (e *Engine) Resolve(ctx context.Context, request Request) (string, []string, error) {
+	if e.Fetch == nil {
+		return "", nil, errors.New("音源引擎没有网络通道")
+	}
+	if strings.TrimSpace(request.Script) == "" {
+		return "", nil, errors.New("音源脚本为空")
+	}
+	if request.Quality == "" {
+		request.Quality = "320k"
+	}
+	runtime, sources, state, err := loadScript(ctx, request.Script, e.Fetch, e.Allowed)
+	if runtime != nil {
+		defer runtime.Close()
+	}
+	if err != nil {
+		return "", sources, err
 	}
 	if !contains(sources, request.Platform) {
 		name := platformNames[request.Platform]
@@ -211,8 +251,8 @@ func (e *Engine) Resolve(ctx context.Context, request Request) (string, []string
 		return "", sources, errors.New("音源返回了无法识别的内容")
 	}
 	if !answer.OK {
-		if missingHost != nil {
-			return "", sources, missingHost
+		if state.missing != nil {
+			return "", sources, state.missing
 		}
 		if answer.Error == "" {
 			answer.Error = "音源没有给出播放地址"
