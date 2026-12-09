@@ -85,6 +85,14 @@ type fallbackRow struct {
 // returns are NetEase songs, so their album art is filled by NetEase's own
 // detail endpoint instead of one extra call per row.
 func (f *Fallback) Search(ctx context.Context, keyword string, limit int) ([]Song, error) {
+	return f.search(ctx, keyword, limit, true)
+}
+
+// search is Search with the cover lookup optional. A lyric attempt only needs
+// the row's id, so it skips the extra detail request.
+func (f *Fallback) search(
+	ctx context.Context, keyword string, limit int, withCovers bool,
+) ([]Song, error) {
 	query := url.Values{}
 	query.Set("types", "search")
 	query.Set("source", "netease")
@@ -125,7 +133,9 @@ func (f *Fallback) Search(ctx context.Context, keyword string, limit int) ([]Son
 			break
 		}
 	}
-	(&netease{fetch: f.fetch}).covers(ctx, songs, ids)
+	if withCovers {
+		(&netease{fetch: f.fetch}).covers(ctx, songs, ids)
+	}
 	return songs, nil
 }
 

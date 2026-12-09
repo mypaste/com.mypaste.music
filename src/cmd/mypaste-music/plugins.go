@@ -376,6 +376,21 @@ func pluginLyric(ctx context.Context, client *host.Client, store *ypm.Store, id 
 	return strings.TrimSpace(lyrics.LRC), nil
 }
 
+// pluginLyricAttempt is the first row of a lyric chain: what the plugin source
+// itself answered before the built-in sources were asked.
+func pluginLyricAttempt(source string, pluginErr error) music.LyricAttempt {
+	attempt := music.LyricAttempt{Source: source, Result: music.LyricNone}
+	if pluginErr != nil {
+		attempt.Result = music.LyricFailed
+		text := strings.TrimSpace(pluginErr.Error())
+		if runes := []rune(text); len(runes) > 80 {
+			text = string(runes[:79]) + "…"
+		}
+		attempt.Detail = text
+	}
+	return attempt
+}
+
 func persistPluginState(ctx context.Context, client *host.Client, store *ypm.Store, id string, state map[string]json.RawMessage) error {
 	if err := store.SetState(id, state); err != nil {
 		return err

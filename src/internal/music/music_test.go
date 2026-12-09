@@ -166,6 +166,48 @@ func TestNeteaseChartReadsPlaylistTracksInOrder(t *testing.T) {
 	}
 }
 
+func TestQQSearchUsesTheMobileMethod(t *testing.T) {
+	var asked []string
+	source := &qq{fetch: stub{
+		"musicu.fcg": func(method, address string, body []byte) (int, []byte, error) {
+			if method != "POST" {
+				t.Fatalf("search used %s, want POST", method)
+			}
+			asked = append(asked, string(body))
+			return 200, []byte(`{"req":{"code":0,"data":{"body":{"item_song":[
+				{"mid":"001","name":"嘉宾","interval":333,
+				 "album":{"name":"嘉宾","mid":"00498Sbg1wnDAY"},"singer":[{"name":"A"},{"name":"B"}]}]}}}}`), nil
+		},
+	}.fetch}
+	songs, err := source.Search(context.Background(), "嘉宾", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 1 || songs[0].ID != "001" || songs[0].Title != "嘉宾" ||
+		songs[0].Artist != "A / B" || songs[0].Album != "嘉宾" || songs[0].Duration != 333 ||
+		songs[0].Cover != "https://y.gtimg.cn/music/photo_new/T002R300x300M00000498Sbg1wnDAY.jpg" {
+		t.Fatalf("songs = %#v", songs)
+	}
+	if !strings.Contains(asked[0], "DoSearchForQQMusicMobile") || !strings.Contains(asked[0], "searchid") {
+		t.Fatalf("search asked %q", asked[0])
+	}
+	if _, err := source.Search(context.Background(), "嘉宾", 30); err != nil {
+		t.Fatal(err)
+	}
+	if asked[0] == asked[1] {
+		t.Fatal("every search must carry a fresh searchid")
+	}
+}
+
+func TestQQSearchReportsTheGatewayCode(t *testing.T) {
+	source := &qq{fetch: stub{
+		"musicu.fcg": fixed(200, `{"req":{"code":2001}}`),
+	}.fetch}
+	if _, err := source.Search(context.Background(), "嘉宾", 30); err == nil {
+		t.Fatal("a refused search must be an error")
+	}
+}
+
 func TestQQChartReadsToplistRows(t *testing.T) {
 	var asked string
 	source := &qq{fetch: stub{

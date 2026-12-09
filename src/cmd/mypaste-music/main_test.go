@@ -2,11 +2,24 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/mypaste/com.mypaste.music/src/internal/music"
 )
+
+func TestPluginLyricAttemptDescribesWhatTheSourceAnswered(t *testing.T) {
+	failed := pluginLyricAttempt("plugin:com.example.foo", errors.New("插件运行时没有响应"))
+	if failed.Source != "plugin:com.example.foo" || failed.Result != music.LyricFailed ||
+		failed.Detail != "插件运行时没有响应" {
+		t.Fatalf("failed = %#v", failed)
+	}
+	none := pluginLyricAttempt("plugin:com.example.foo", nil)
+	if none.Result != music.LyricNone || none.Detail != "" {
+		t.Fatalf("none = %#v", none)
+	}
+}
 
 func TestRecentSearchesKeepsTheNewestFive(t *testing.T) {
 	kept := recentSearches([]string{
@@ -103,5 +116,58 @@ func TestNormalizeRepoURLCanonicalisesOneRepository(t *testing.T) {
 		if got := normalizeRepoURL(input); got != want {
 			t.Fatalf("normalizeRepoURL(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestSearchWithRescueAsksTheAggregatorOnlyForAFailedOrEmptyAnswer(t *testing.T) {
+	row := music.Song{Source: music.ViaFallback, ID: "7", Title: "rescued"}
+	rescued := false
+	rescue := func() ([]music.Song, error) {
+		rescued = true
+		return []music.Song{row}, nil
+	}
+
+	songs, err := searchWithRescue(func() ([]music.Song, error) {
+		return nil, errors.New("接口返回 500")
+	}, rescue)
+	if err != nil || len(songs) != 1 || songs[0].ID != "7" || !rescued {
+		t.Fatalf("failed primary = %+v, err = %v, rescued = %v", songs, err, rescued)
+	}
+
+	rescued = false
+	songs, err = searchWithRescue(func() ([]music.Song, error) {
+		return []music.Song{}, nil
+	}, rescue)
+	if err != nil || len(songs) != 1 || songs[0].ID != "7" || !rescued {
+		t.Fatalf("empty primary = %+v, err = %v, rescued = %v", songs, err, rescued)
+	}
+
+	rescued = false
+	own := music.Song{Source: "qq", ID: "1", Title: "own"}
+	songs, err = searchWithRescue(func() ([]music.Song, error) {
+		return []music.Song{own}, nil
+	}, rescue)
+	if err != nil || len(songs) != 1 || songs[0].ID != "1" || rescued {
+		t.Fatalf("answered primary = %+v, err = %v, rescued = %v", songs, err, rescued)
+	}
+}
+
+func TestSearchWithRescueKeepsThePrimaryErrorWhenTheRescueFails(t *testing.T) {
+	songs, err := searchWithRescue(func() ([]music.Song, error) {
+		return nil, errors.New("接口返回 500")
+	}, func() ([]music.Song, error) {
+		return nil, errors.New("备用接口也不通")
+	})
+	if songs != nil || err == nil {
+		t.Fatalf("songs = %+v, err = %v", songs, err)
+	}
+
+	songs, err = searchWithRescue(func() ([]music.Song, error) {
+		return nil, nil
+	}, func() ([]music.Song, error) {
+		return nil, errors.New("备用接口也不通")
+	})
+	if err != nil || songs == nil || len(songs) != 0 {
+		t.Fatalf("empty songs = %+v, err = %v", songs, err)
 	}
 }

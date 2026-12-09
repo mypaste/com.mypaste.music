@@ -5,9 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // qq talks to QQ Music's web search and to the musicu gateway. The gateway
@@ -17,8 +19,7 @@ type qq struct {
 	fetch Fetcher
 }
 
-// qqTrack is one song row. Search answers it in data.song.list and the chart
-// endpoint in songlist[].data, with the same field names.
+// qqTrack is one chart row; the toplist endpoint answers it in songlist[].data.
 type qqTrack struct {
 	SongMID   string `json:"songmid"`
 	SongName  string `json:"songname"`
@@ -30,12 +31,30 @@ type qqTrack struct {
 	} `json:"singer"`
 }
 
+// qqMobileTrack is one search row. The mobile search method answers rows under
+// req.data.body.item_song, with the album and singer as nested objects.
+type qqMobileTrack struct {
+	MID      string `json:"mid"`
+	Name     string `json:"name"`
+	Interval int    `json:"interval"`
+	Album    struct {
+		Name string `json:"name"`
+		MID  string `json:"mid"`
+	} `json:"album"`
+	Singer []struct {
+		Name string `json:"name"`
+	} `json:"singer"`
+}
+
 type qqSearch struct {
-	Data struct {
-		Song struct {
-			List []qqTrack `json:"list"`
-		} `json:"song"`
-	} `json:"data"`
+	Req struct {
+		Code int `json:"code"`
+		Data struct {
+			Body struct {
+				Songs []qqMobileTrack `json:"item_song"`
+			} `json:"body"`
+		} `json:"data"`
+	} `json:"req"`
 }
 
 func qqSong(row qqTrack) Song {
@@ -59,22 +78,63 @@ func qqSong(row qqTrack) Song {
 	return song
 }
 
+// Search uses the gateway's mobile search method, sent as a POST: the old web
+// search endpoint answers 500 for everyone, the gateway answers a query-string
+// request with 2001, and its desktop method answers 2001 too. The method also
+// requires a fresh searchid per request — reusing one is read as a replay and
+// answered with 2001.
 func (q *qq) Search(ctx context.Context, keyword string, limit int) ([]Song, error) {
-	query := url.Values{}
-	query.Set("w", keyword)
-	query.Set("format", "json")
-	query.Set("n", strconv.Itoa(positive(limit)))
-	query.Set("p", "1")
+	body, err := json.Marshal(map[string]any{
+		"comm": map[string]any{"ct": 19, "cv": 1859, "uin": "0"},
+		"req": map[string]any{
+			"module": "music.search.SearchCgiService",
+			"method": "DoSearchForQQMusicMobile",
+			"param": map[string]any{
+				"query":        keyword,
+				"num_per_page": positive(limit),
+				"page_num":     1,
+				"search_type":  0,
+				"searchid":     strconv.FormatInt(time.Now().UnixNano(), 10),
+			},
+		},
+	})
+	if err != nil {
+		return nil, errors.New("无法编码 QQ 音乐搜索请求")
+	}
 	var answer qqSearch
-	if err := fetchJSON(ctx, q.fetch, "GET",
-		searchAddress("https://c.y.qq.com/soso/fcgi-bin/client_search_cp", query), nil, &answer); err != nil {
+	if err := fetchJSON(ctx, q.fetch, "POST",
+		"https://u.y.qq.com/cgi-bin/musicu.fcg", body, &answer); err != nil {
 		return nil, err
 	}
-	songs := make([]Song, 0, len(answer.Data.Song.List))
-	for _, row := range answer.Data.Song.List {
-		songs = append(songs, qqSong(row))
+	if answer.Req.Code != 0 {
+		return nil, fmt.Errorf("QQ 音乐搜索没有返回结果（%d）", answer.Req.Code)
+	}
+	songs := make([]Song, 0, len(answer.Req.Data.Body.Songs))
+	for _, row := range answer.Req.Data.Body.Songs {
+		songs = append(songs, qqMobileSong(row))
 	}
 	return songs, nil
+}
+
+func qqMobileSong(row qqMobileTrack) Song {
+	artists := make([]string, 0, len(row.Singer))
+	for _, singer := range row.Singer {
+		if name := cleanText(singer.Name); name != "" {
+			artists = append(artists, name)
+		}
+	}
+	song := Song{
+		Source:   "qq",
+		ID:       row.MID,
+		Title:    cleanText(row.Name),
+		Artist:   strings.Join(artists, " / "),
+		Album:    cleanText(row.Album.Name),
+		Duration: row.Interval,
+	}
+	if row.Album.MID != "" {
+		song.Cover = "https://y.gtimg.cn/music/photo_new/T002R300x300M000" + row.Album.MID + ".jpg"
+	}
+	return song
 }
 
 // qqCharts maps the closed chart words to the platform's toplist ids: 26 is
